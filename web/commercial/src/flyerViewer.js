@@ -17,6 +17,14 @@ import { snapshotsOf } from './lib/flyerPath.js';
 
 const $ = (id) => document.getElementById(id);
 
+/**
+ * Can this browser render a PDF inside the page? False when Chrome's
+ * "PDF documents" setting is "Download PDFs". Treated as yes when the
+ * browser doesn't say, which is how every browser behaved before the
+ * property existed.
+ */
+export const canShowPdf = (nav = globalThis.navigator) => nav?.pdfViewerEnabled !== false;
+
 export function initFlyerViewer({ setStatus } = {}) {
   const dialog = $('flyer-dialog');
   if (!dialog) return { open: async () => {} };
@@ -27,6 +35,7 @@ export function initFlyerViewer({ setStatus } = {}) {
   const download = $('flyer-download');
   const imageWrap = $('flyer-image-wrap');
   const image = $('flyer-image');
+  const noPdf = $('flyer-nopdf');
 
   let url = null;       // the blob URL currently shown
   let file = null;
@@ -41,7 +50,7 @@ export function initFlyerViewer({ setStatus } = {}) {
   dialog.addEventListener('close', release);
   $('flyer-close')?.addEventListener('click', () => dialog.close());
 
-  download?.addEventListener('click', () => {
+  function saveFile() {
     if (!file || !url) return;
     const a = document.createElement('a');
     a.href = url;
@@ -49,7 +58,9 @@ export function initFlyerViewer({ setStatus } = {}) {
     document.body.appendChild(a);
     a.click();
     a.remove();
-  });
+  }
+  download?.addEventListener('click', saveFile);
+  $('flyer-nopdf-download')?.addEventListener('click', saveFile);
 
   const picks = $('snapshot-picks');
 
@@ -67,6 +78,7 @@ export function initFlyerViewer({ setStatus } = {}) {
     error.hidden = true;
     error.textContent = '';
     download.hidden = true;
+    if (noPdf) noPdf.hidden = true;
     meta.textContent = [recordLine, snapshot ? label : null, path].filter(Boolean).join(' · ');
     try {
       file = await (snapshot ? readSnapshot(path) : readFlyer(path));
@@ -74,6 +86,12 @@ export function initFlyerViewer({ setStatus } = {}) {
       if (snapshot) {
         image.src = url;
         image.alt = `${label}: Moody’s listing snapshot for ${title.textContent}`;
+      } else if (!canShowPdf()) {
+        // Chrome set to "Download PDFs": the embedded viewer is replaced
+        // by a placeholder our CSP blocks ("This content is blocked"), so
+        // don't try. Offer the file and say how to see it in the page.
+        frame.hidden = true;
+        if (noPdf) noPdf.hidden = false;
       } else {
         frame.src = url;
       }
