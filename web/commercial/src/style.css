@@ -289,3 +289,13 @@ td.suppressed { color: var(--ink-soft); font-style: italic; }
 table.results { font-size: 13px; }
 table.results thead th { background: #f4f4f5; color: var(--ink); border-bottom: 2px solid #7C1014; }
 table.results a { color: var(--link); }
+
+/* Reset all: a red button, not a link, so it is easy to find. */
+.reset-btn {
+  font: inherit; font-size: 12px; font-weight: 600; line-height: 1.3;
+  padding: 4px 12px; border: 0; border-radius: 4px;
+  background: #c62828; color: #fff; cursor: pointer;
+}
+.reset-btn:hover { background: #a31f1f; }
+.reset-btn:focus-visible { outline: 2px solid #c62828; outline-offset: 2px; }
+.reset-btn:disabled { opacity: 0.45; cursor: default; }

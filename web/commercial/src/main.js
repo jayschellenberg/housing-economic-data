@@ -87,6 +87,14 @@ const filters = initFiltersPanel({
     refilter({ fitMap: true });
     syncAreaSelection();
   },
+  // Reset clears the map-drawn filters too; emit() then refilters once.
+  onReset() {
+    state.shapes = [];
+    state.subject = null;
+    map?.setShapes([]);
+    map?.setSubject(null);
+  },
+  hasExtra: () => state.shapes.length > 0 || Boolean(state.subject),
 });
 
 // Places the subject box can resolve. Built on the first lookup, not on
@@ -128,10 +136,12 @@ function ensureMap() {
     onShapesChange(shapes) {
       state.shapes = normalizeShapes(shapes);
       refilter();          // no refit: the user drew this on the map
+      filters.renderChips();   // Reset's enabled state counts shapes
     },
     onSubjectChange(subject) {
       state.subject = subject;
       refilter();
+      filters.renderChips();
     },
     lookupSubject: findSubject,
   });

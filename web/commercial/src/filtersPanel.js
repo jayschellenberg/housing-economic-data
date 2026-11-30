@@ -36,7 +36,10 @@ const CHECKBOXES = {
   'f-brokerage-only': 'brokerageSourcesOnly',
 };
 
-export function initFiltersPanel({ onChange } = {}) {
+// onReset fires after a Reset, so the page can clear what lives outside
+// the sidebar (drawn shapes, the subject pin). hasExtra() reports whether
+// any of that is set, which keeps Reset enabled while it is.
+export function initFiltersPanel({ onChange, onReset, hasExtra } = {}) {
   const root = $('filters');
   if (!root) return { setRecords() {}, get: startingFilters, set() {}, renderChips() {} };
 
@@ -189,6 +192,7 @@ export function initFiltersPanel({ onChange } = {}) {
     state = startingFilters();
     writeControls();
     applied = JSON.stringify(state);
+    onReset?.();
     emit();
   });
 
@@ -247,7 +251,7 @@ export function initFiltersPanel({ onChange } = {}) {
       host.appendChild(el);
     }
     const clear = $('f-clear');
-    if (clear) clear.disabled = isDefault(state, startingFilters());
+    if (clear) clear.disabled = isDefault(state, startingFilters()) && !hasExtra?.();
   }
 
   writeControls();
