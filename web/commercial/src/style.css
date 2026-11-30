@@ -249,6 +249,8 @@ td.suppressed { color: var(--ink-soft); font-style: italic; }
 .flyer-image-wrap { overflow-y: auto; }
 .flyer-image-wrap img { display: block; width: 100%; height: auto; }
 #flyer-frame[hidden], .flyer-image-wrap[hidden] { display: none; }
+.flyer-nopdf p { margin: 0 0 0.5rem; }
+.flyer-nopdf p:last-child { margin-bottom: 0; }
 
 #data-update { margin: 0; }
 #data-update button { margin-left: 0.5rem; }

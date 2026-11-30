@@ -524,6 +524,16 @@
     </div>
     <div id="snapshot-picks" class="snapshot-picks" role="group" aria-label="Which snapshot" hidden></div>
     <p id="flyer-error" class="notice" hidden></p>
+    <!-- Shown instead of the frame when Chrome is set to download PDFs
+         (navigator.pdfViewerEnabled false): the site's CSP then blocks the
+         embedded PDF outright, so offer the file rather than a dead panel. -->
+    <div id="flyer-nopdf" class="notice flyer-nopdf" hidden>
+      <p><strong>This browser is set to download PDFs, so the flyer can’t be shown here.</strong></p>
+      <p><button id="flyer-nopdf-download" type="button">Download flyer</button></p>
+      <p class="small muted">To view flyers on this page instead, set Chrome’s PDF documents setting
+        (Settings → Privacy and security → Site settings → Additional content settings → PDF documents)
+        to “Open PDFs in Chrome”.</p>
+    </div>
     <iframe id="flyer-frame" title="Flyer" referrerpolicy="no-referrer"></iframe>
     <!-- A screenshot is shown as an image, fitted to the dialog's width. In
          the iframe a 1,440px-wide capture sat behind a sideways scrollbar. -->
