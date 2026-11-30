@@ -181,6 +181,22 @@
               <div class="multiselect-menu"></div>
             </details>
           </div>
+          <!-- Winnipeg only: the 23 WRHA clusters and their neighbourhoods. -->
+          <div class="field">
+            <span class="field-label">Cluster</span>
+            <details class="multiselect" id="f-cluster">
+              <summary><span class="multiselect-label"></span></summary>
+              <div class="multiselect-menu"></div>
+            </details>
+          </div>
+
+          <div class="field">
+            <span class="field-label">Neighbourhood</span>
+            <details class="multiselect" id="f-nbhd">
+              <summary><span class="multiselect-label"></span></summary>
+              <div class="multiselect-menu"></div>
+            </details>
+          </div>
         </section>
 
         <section class="hs-section">
@@ -211,26 +227,10 @@
         </section>
 
         <section class="hs-section">
-          <!-- Opens itself when a cluster or neighbourhood is set (a map
-               click selects one), so a folded panel never hides a filter. -->
+          <!-- Opens itself when "Last seen up to" is set, so a folded panel
+               never hides a filter. -->
           <details class="more-filters" id="more-filters">
             <summary>Additional filters</summary>
-            <div class="field">
-              <span class="field-label">Cluster</span>
-              <details class="multiselect" id="f-cluster">
-                <summary><span class="multiselect-label"></span></summary>
-                <div class="multiselect-menu"></div>
-              </details>
-            </div>
-
-            <div class="field">
-              <span class="field-label">Neighbourhood</span>
-              <details class="multiselect" id="f-nbhd">
-                <summary><span class="multiselect-label"></span></summary>
-                <div class="multiselect-menu"></div>
-              </details>
-            </div>
-
             <div class="field">
               <label class="field-label" for="f-to">Last seen up to</label>
               <input id="f-to" type="month" aria-label="Last seen up to" />

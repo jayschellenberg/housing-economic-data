@@ -84,11 +84,12 @@ export function initFiltersPanel({ onChange } = {}) {
     for (const box of listingBoxes()) box.checked = wanted.length === 0 || wanted.includes(box.value);
   }
 
-  // A cluster or neighbourhood set from the map would otherwise filter
-  // from inside a folded panel; open it so the picker is in view.
+  // A "Last seen up to" bound would otherwise filter from inside a folded
+  // panel; open it so the control is in view. Cluster and neighbourhood
+  // sit under Location, always visible, so a map click needs no reveal.
   function revealMoreFilters() {
     const more = $('more-filters');
-    if (more && (state.clusters?.length || state.neighbourhoods?.length || state.to)) more.open = true;
+    if (more && state.to) more.open = true;
   }
 
   function readControls() {
