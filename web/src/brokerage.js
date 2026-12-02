@@ -26,7 +26,7 @@ import {
   periodLabel, coverage, years, metricLabel, unitOfMetric, fmtValue, areaLabel, INVESTMENT_PUBLISHER,
 } from './brokerage-data.js';
 import * as store from './brokerage-store.js';
-import { createFolderPanel } from './folder-panel.js';
+import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
 
 const PREF_KEY = 'brokerage.v1';
@@ -90,11 +90,12 @@ export async function initBrokerage() {
   // Data folder section: choose / reload / disconnect / hide, shared by every Local Data tab.
   ui.panel = createFolderPanel({
     prefix: 'bk', store, what: 'brokerage report data', folder: 'BrokerageReports',
-    describe: (s) => {
-      const when = s.imported_at ? new Date(s.imported_at).toLocaleString('en-CA') : '';
-      const span = s.first && s.last ? `${periodLabel(s.first)} to ${periodLabel(s.last)}` : '';
-      return `${s.editions} report editions (${span}), ${s.figures} figures, read ${when}`;
-    },
+    headline: (s) => [`${pf.count(s.editions)} report editions`, s.first && s.last ? pf.span(periodLabel(s.first), periodLabel(s.last)) : ''].filter(Boolean).join(' · '),
+    facts: (s) => [
+      ['Editions', pf.count(s.editions)],
+      ['Covers', s.first && s.last ? pf.span(periodLabel(s.first), periodLabel(s.last)) : ''],
+      ['Figures', pf.count(s.figures)],
+    ],
     reload: loadFromStore,
     // other tabs on this store redraw (Cap vs Interest, Rent Comparison, Newmark)
     announce: ['brokerage'],

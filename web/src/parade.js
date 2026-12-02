@@ -99,10 +99,8 @@ export async function initParade() {
   }
   ui.panel = createFolderPanel({
     prefix: 'po', store, what: 'Parade of Homes data', folder: 'ParadeOfHomes',
-    describe: (m) => {
-      const when = m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : '';
-      return `Parade listings through ${m.latestIssue || 'the latest issue'}, read ${when}`;
-    },
+    headline: (m) => `Listings through ${m.latestIssue || 'the latest issue'}`,
+    facts: (m) => [['Latest issue', m.latestIssue || '']],
     reload: loadFromStore,
   });
   wireSidebar();

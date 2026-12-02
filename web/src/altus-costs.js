@@ -18,7 +18,7 @@ import { downloadCard } from './chart.js';
 import { escapeHtml } from './escape.js';
 import { getPref, setPref } from './prefs.js';
 import * as store from './altus-store.js';
-import { createFolderPanel } from './folder-panel.js';
+import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
 
 const PREF_KEY = 'altusCosts.v1';
@@ -100,7 +100,8 @@ export async function initAltusCosts() {
   // The same Data folder section as every Local Data tab (folder-panel.js).
   const panel = createFolderPanel({
     prefix: 'alt', store, what: 'Altus cost data', folder: 'AltusCostGuide',
-    describe: (m) => `${m.rows} cost rows, ${m.cities} centres, ${m.first} to ${m.last}, read ${m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : ''}`,
+    headline: (m) => [`${pf.count(m.rows)} cost rows`, pf.span(m.first, m.last)].filter(Boolean).join(' · '),
+    facts: (m) => [['Cost rows', pf.count(m.rows)], ['Centres', pf.count(m.cities)], ['Covers', pf.span(m.first, m.last)]],
     reload: loadFromStore,
   });
   await panel.refresh();

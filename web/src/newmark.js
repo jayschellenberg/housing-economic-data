@@ -29,7 +29,7 @@ import { escapeHtml } from './escape.js';
 import { getPref, setPref } from './prefs.js';
 import { wireTableCard } from './table-card-export.js';
 import { buildJumpBar } from './jump-bar.js';
-import { createFolderPanel } from './folder-panel.js';
+import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import {
   seriesIndex, seriesKey, cardInput, overallCapLines, momentumGroups, latestTable, periodLabel, fmtValue,
   metricLabel, unitOfMetric, rateComparisonInput, mergeIdenticalSeries, INVESTMENT_PUBLISHER,
@@ -309,12 +309,21 @@ export async function initNewmark() {
   }
   ui.panel = createFolderPanel({
     prefix: 'nm', store, what: 'Newmark survey data', folder: 'BrokerageReports',
-    describe: (m) => {
+    headline: () => {
       const eds = ui.idx ? surveyEditions(ui.idx) : [];
       return eds.length
-        ? `${eds.length} survey editions (${editionLabel(eds[eds.length - 1])} to ${editionLabel(eds[0])}), read ${m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : ''}`
-        : 'Brokerage Reports data loaded, but it has no Newmark rates — re-run Brokerage-Reports\\ingest\\run.bat';
+        ? `${eds.length} survey editions · ${pf.span(editionLabel(eds[eds.length - 1]), editionLabel(eds[0]))}`
+        : 'No Newmark rates in this data';
     },
+    facts: () => {
+      const eds = ui.idx ? surveyEditions(ui.idx) : [];
+      return [
+        ['Survey editions', pf.count(eds.length)],
+        ['Covers', eds.length ? pf.span(editionLabel(eds[eds.length - 1]), editionLabel(eds[0])) : ''],
+      ];
+    },
+    note: () => ((ui.idx ? surveyEditions(ui.idx) : []).length ? ''
+      : 'Brokerage Reports data loaded, but it has no Newmark rates — re-run Brokerage-Reports\\ingest\\run.bat.'),
     reload: load,
     announce: ['brokerage'],
   });

@@ -20,7 +20,7 @@ import { downloadCardPng, setExportRedraw, setExportCropHeight, EXPORT_W, EXPORT
 import { escapeHtml } from './escape.js';
 import { getPref, setPref } from './prefs.js';
 import * as returnsStore from './market-returns-store.js';
-import { createFolderPanel } from './folder-panel.js';
+import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
 
 const PREF_KEY = 'discountRates.v1';
@@ -126,7 +126,8 @@ export async function initDiscountRates() {
   if (returnsStore.storeAvailable()) {
     const panel = createFolderPanel({
       prefix: 'dr', store: returnsStore, what: 'market-return data', folder: 'MarketReturns',
-      describe: (m) => `${m.series?.length || 0} return series${m.built ? `, built ${m.built}` : ''}, read ${m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : ''}`,
+      headline: (m) => [`${pf.count(m.series?.length || 0)} return series`, m.built ? `built ${m.built}` : ''].filter(Boolean).join(' · '),
+      facts: (m) => [['Return series', pf.count(m.series?.length || 0)], ['Built', m.built || '']],
       reload: async () => { await applyReturns(); render(); return Boolean(await returnsStore.getData()); },
     });
     await panel.refresh();

@@ -17,7 +17,7 @@ import { getPref, setPref } from './prefs.js';
 import { sectionsOf, applyEdit, editStatus, editRecord, plainText, oneParagraph, wordBlocks, areaGroups } from './neighbourhood-data.js';
 import * as nbStore from './neighbourhood-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
-import { createFolderPanel } from './folder-panel.js';
+import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 
 const { getData, getEdits, saveEdit, removeEdit } = nbStore;
 
@@ -63,11 +63,13 @@ export async function initNeighbourhood() {
   const store = { ...nbStore, checkForUpdates: async () => ({ changed: true }) };
   ui.panel = createFolderPanel({
     prefix: 'nb', store, what: 'neighbourhood data', folder: 'Neighbourhood', rereadEachVisit: true,
-    describe: (m) => {
-      const when = m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : '';
-      return `${m.areas} areas, ${m.items} neighbourhoods and communities, ${m.edits} saved edits, read ${when}`
-        + (m.no_handle ? ' (saving edits needs Chrome or Edge)' : '');
-    },
+    headline: (m) => `${pf.count(m.areas)} areas · ${pf.count(m.items)} write-ups`,
+    facts: (m) => [
+      ['Areas', pf.count(m.areas)],
+      ['Neighbourhoods and communities', pf.count(m.items)],
+      ['Saved edits', pf.count(m.edits)],
+    ],
+    note: (m) => (m.no_handle ? 'Saving edits needs Chrome or Edge.' : ''),
     reload: loadFromStore,
   });
   wireControls();

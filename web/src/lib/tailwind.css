@@ -235,6 +235,55 @@
   }
 }
 
+/* Local Data tabs' "Data folder" section (folder-panel.js), styled after the
+   Commercial dashboard's Data panel: the heading folds it (▸ / ▾), the summary
+   line stays in view, the facts list shows when open. */
+.cmhc-folder-head { margin: 0 0 4px; }
+.cmhc-folder-toggle {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-neutral-500);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.cmhc-folder-toggle::after { content: ' ▾'; }
+.cmhc-folder-toggle[aria-expanded="false"]::after { content: ' ▸'; }
+.cmhc-folder-toggle:hover { color: var(--color-neutral-900); }
+.cmhc-folder-summary { margin: 0 0 8px; font-size: 12px; color: var(--color-neutral-600); }
+.cmhc-folder-flag {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #166534;
+  background: #dcfce7;
+  border-radius: 999px;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+.cmhc-folder-flag::before { content: '● '; }
+.cmhc-folder-check {
+  font-size: 12px;
+  color: var(--cmhc-brand-red);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.cmhc-folder-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 3px 10px;
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+.cmhc-folder-facts dt { color: var(--color-neutral-600); }
+.cmhc-folder-facts dd { margin: 0; color: var(--color-neutral-900); }
+
 /* Quick-jump bar at the top of a long chart page (Johnson Report, Cap
    Rates): one chip per section, sticky under the tab bar so it stays in
    reach while scrolling. */

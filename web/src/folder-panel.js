@@ -1,39 +1,72 @@
 /*
  * folder-panel.js — the "Data folder" sidebar section every Local Data tab
- * shares, so each one reacts the same way (Jason, 2026-12-02):
+ * shares, so each one reacts the same way. Modelled on the Commercial
+ * dashboard's Data panel (Jason, 2026-12-02):
  *
+ *   Header            "Data folder ▾" folds the section. It starts open while
+ *                     no folder is connected (so Choose folder is in view) and
+ *                     folded once one is, on every visit; a click on it wins
+ *                     for the rest of the visit.
+ *   Summary line      always shown: "Not connected", or the tab's one-line
+ *                     headline ("12 quarters · Q1 2023 – Q4 2025"), plus an
+ *                     "Updated" flag when new data was read on this visit.
+ *   Facts             open: a Label / value list (the tab's facts plus when
+ *                     the folder was read), then the status line and buttons.
  *   Choose folder     pick AppMarketData, a tier folder or the tab's own
  *                     subfolder (the store steps down to it); read it now.
- *                     Shown only while no folder is connected (Jason,
- *                     2026-12-02): to switch folders, Disconnect first.
+ *                     Shown only while no folder is connected: to switch
+ *                     folders, Disconnect first.
  *   Reload folder     re-read the saved folder (asks Chrome once if needed).
  *   Disconnect        forget the data and the folder on this tab. It sticks:
  *                     the AppMarketData strip does not refill a tab the viewer
  *                     disconnected until a folder is chosen again.
- *   Hide / Show       folds the buttons away once data is loaded (remembered).
  *
  * New data: the saved folder is checked whenever the tab is opened and when
  * the viewer comes back to the window (at most once every 30 s). A newer file
- * is read straight away; the status line says when it last checked and what
- * it found. When Chrome wants a click before it will show the folder again
- * this visit, the status line offers "Check the folder for new data".
- *
- * Status line wording is the same everywhere:
- *   no data    "No <what> is published with this site. Choose the firm's shared
- *               AppMarketData folder or its <Folder> subfolder. …"
- *   loaded     "<summary>. Held in this browser only." + the last check's result
- *   'prompt'   a "Check the folder for new data" / "Re-open the saved folder" link
- *   reading    "Reading folder…"
+ * is read straight away (Jason: keep auto-reading, flag it) and the summary
+ * line shows "Updated <time>" until the section is opened. When Chrome wants
+ * a click before it will show the folder again this visit, the summary line
+ * offers "Check for new data".
  *
  * Browsers without the folder picker get the file input instead.
  *
  * Markup (index.html), with <p> the tab's id prefix:
- *   #<p>-folder-toggle  #<p>-folder-status  #<p>-folder-error  #<p>-folder-body
+ *   #<p>-folder-toggle  #<p>-folder-summary  #<p>-folder-error  #<p>-folder-body
+ *   #<p>-folder-facts  #<p>-folder-status
  *   #<p>-pick-folder  #<p>-pick-fallback  #<p>-rescan  #<p>-clear
  */
 
-import { getPref, setPref } from './prefs.js';
 import { announceSources } from './market-data-channel.js';
+
+/** '2026-12-02T14:05:00Z' → 'Dec 2, 2026, 2:05 p.m.' (local time). */
+export function readLabel(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleString('en-CA', { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+/** 10024 → '10,024'; '' when not a number. */
+export function count(v) {
+  const n = Number(v);
+  return v != null && v !== '' && Number.isFinite(n) ? n.toLocaleString('en-CA') : '';
+}
+
+/** 'Q1 2023', 'Q4 2025' → 'Q1 2023 – Q4 2025'; '' unless both ends are known. */
+export function span(first, last) {
+  return first && last ? (first === last ? String(first) : `${first} – ${last}`) : '';
+}
+
+/** '2026-12-02T14:05:00Z' → 'Dec 2, 2026'. */
+export function dayLabel(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
+  return d.toLocaleDateString('en-CA', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+/** The formatters the tabs' headline / facts use, under one import name. */
+export const panelFmt = { count, span, when: readLabel, day: dayLabel };
 
 /**
  * @param {Object} o
@@ -43,12 +76,14 @@ import { announceSources } from './market-data-channel.js';
  *                                 importFromFileList, checkForUpdates, getManifest, disconnect
  * @param {string} o.what          'cap-rate data', 'Brokerage Reports data', …
  * @param {string} o.folder        the tab's AppMarketData subfolder ('CapRates')
- * @param {(manifest: Object) => string} o.describe  the loaded summary, no trailing full stop
+ * @param {(manifest: Object) => string} o.headline  the collapsed one-line summary
+ * @param {(manifest: Object) => Array<[string, string]>} o.facts  label / value rows;
+ *                                 "Read" (when the folder was read) is added after them
+ * @param {(manifest: Object) => string} [o.note]  a sentence under the facts, when one is due
  * @param {() => Promise<boolean>} o.reload  re-read the store and redraw; resolves true when data is held
- * @param {string} [o.prefKey]     where the Hide/Show choice is kept (default `folderPanel.<prefix>`)
  * @param {(err: Error) => void} [o.onError]
  * @param {boolean} [o.rereadEachVisit] the store's checkForUpdates always says changed;
- *                                 word the status as a plain re-read
+ *                                 word the status as a plain re-read and raise no flag
  * @param {string[]} [o.announce]  sources to announce after this tab reads or
  *                                 disconnects the folder, so other tabs on the
  *                                 same store redraw (Newmark ↔ Brokerage Reports, …)
@@ -56,14 +91,19 @@ import { announceSources } from './market-data-channel.js';
 export function createFolderPanel(o) {
   const $ = (s) => document.getElementById(`${o.prefix}-${s}`);
   const el = {
-    toggle: $('folder-toggle'), status: $('folder-status'), error: $('folder-error'), body: $('folder-body'),
+    toggle: $('folder-toggle'), summary: $('folder-summary'), error: $('folder-error'), body: $('folder-body'),
+    facts: $('folder-facts'), status: $('folder-status'),
     pick: $('pick-folder'), fallback: $('pick-fallback'), rescan: $('rescan'), clear: $('clear'),
   };
-  const prefKey = o.prefKey || `folderPanel.${o.prefix}`;
   let loaded = false;
   let hasFolder = false;   // a folder handle is saved (Reload can work)
+  let manifest = null;
+  let reading = false;
   let checkNote = '';      // the last new-data check, e.g. "Checked … at 2:14 p.m.: none."
+  let flag = '';           // "Updated 2:14 p.m." — new data read on this visit, until opened
+  let checkBtn = null;     // "Check for new data", when Chrome wants a click first
   let lastCheck = 0;
+  let userOpen = null;     // the viewer's own open/closed choice this visit, once they make one
   const clock = () => new Date().toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
 
   const showError = (msg) => {
@@ -71,56 +111,100 @@ export function createFolderPanel(o) {
     el.error.textContent = msg || '';
     el.error.hidden = !msg;
   };
-  const setStatus = (text) => { if (el.status) el.status.textContent = text; };
   const noDataText = () => `No ${o.what} is published with this site. Choose the firm's shared AppMarketData folder `
     + `or its ${o.folder} subfolder. The data stays in this browser — it is not uploaded.`;
-  const summaryText = (m) => {
-    if (!m) return noDataText();
-    // A summary ending in "p.m." must not gain a second full stop.
-    const head = `${String(o.describe(m)).replace(/\.$/, '')}. `;
-    if (m.no_handle) return `${head}Held in this browser only; choose the folder again to load an update.`;
-    return `${head}Held in this browser only.${checkNote ? ` ${checkNote}` : ''}`;
-  };
 
-  const collapsed = () => !!getPref(prefKey)?.collapsed;
-  function renderBody() {
-    const fold = loaded && collapsed();
+  const isOpen = () => (userOpen ?? !loaded);
+
+  function renderSummary() {
+    if (!el.summary) return;
+    el.summary.textContent = '';
+    const text = reading ? 'Reading folder…'
+      : loaded && manifest ? String(o.headline(manifest)) : 'Not connected';
+    el.summary.append(text);
+    if (flag && !reading) {
+      const b = document.createElement('span');
+      b.className = 'cmhc-folder-flag';
+      b.textContent = flag;
+      el.summary.append(' ', b);
+    }
+    if (checkBtn && !reading) el.summary.append(' ', checkBtn);
+  }
+
+  function renderFacts() {
+    if (!el.facts) return;
+    el.facts.textContent = '';
+    if (!loaded || !manifest) { el.facts.hidden = true; return; }
+    const rows = [...(o.facts(manifest) || [])].filter(([, v]) => v != null && v !== '');
+    if (manifest.imported_at) rows.push(['Read', readLabel(manifest.imported_at)]);
+    for (const [k, v] of rows) {
+      const dt = document.createElement('dt'); dt.textContent = k;
+      const dd = document.createElement('dd'); dd.textContent = String(v);
+      el.facts.append(dt, dd);
+    }
+    el.facts.hidden = rows.length === 0;
+  }
+
+  function renderStatus() {
+    if (!el.status) return;
+    let text;
+    if (!loaded) text = noDataText();
+    else {
+      const note = o.note?.(manifest);
+      text = manifest?.no_handle
+        ? ['Held in this browser only; choose the folder again to load an update.', note].filter(Boolean).join(' ')
+        : ['Held in this browser only.', note, checkNote].filter(Boolean).join(' ');
+    }
+    el.status.textContent = text;
+  }
+
+  function render() {
+    const open = isOpen();
     if (o.store.fsAccessSupported()) {
       // Choose folder only while nothing is connected; Reload only when a folder is saved.
       if (el.pick) el.pick.hidden = loaded && hasFolder;
       if (el.rescan) el.rescan.hidden = !hasFolder;
     }
-    if (el.body) el.body.hidden = fold;
-    if (el.toggle) {
-      el.toggle.hidden = !loaded;
-      el.toggle.textContent = fold ? 'Show' : 'Hide';
-      el.toggle.setAttribute('aria-expanded', String(!fold));
-    }
     if (el.clear) el.clear.hidden = !loaded;
+    if (el.body) el.body.hidden = !open;
+    if (el.toggle) el.toggle.setAttribute('aria-expanded', String(open));
+    renderSummary();
+    renderFacts();
+    renderStatus();
   }
 
-  /** Re-read the store, redraw the tab, and bring the status line up to date. */
+  /** Re-read the store, redraw the tab, and bring the panel up to date. */
   async function refresh() {
     loaded = !!(await o.reload());
     hasFolder = o.store.fsAccessSupported() && !!(await o.store.getSavedDirectory().catch(() => null));
-    if (!loaded) checkNote = '';
-    setStatus(loaded ? summaryText(await o.store.getManifest()) : noDataText());
-    renderBody();
+    manifest = loaded ? await o.store.getManifest() : null;
+    if (!loaded) { checkNote = ''; flag = ''; }
+    render();
     return loaded;
   }
 
-  async function runImport(handle, { force = false, note = null } = {}) {
-    setStatus('Reading folder…');
-    await o.store.importFromDirectory(handle, { force });
+  async function runImport(handle, { force = false, note = null, fresh = false } = {}) {
+    reading = true;
+    renderSummary();
+    if (el.status) el.status.textContent = 'Reading folder…';
+    try {
+      await o.store.importFromDirectory(handle, { force });
+    } finally {
+      reading = false;
+    }
     lastCheck = Date.now();
     checkNote = note ?? `Read from the folder at ${clock()}.`;
+    if (fresh) flag = `Updated ${clock()}`;
+    checkBtn = null;
     await refresh();
     announceSources(o.announce || []);
   }
   const fail = (err) => {
-    if (err?.name === 'AbortError') return;
+    reading = false;
+    if (err?.name === 'AbortError') { render(); return; }
     showError(err?.message || String(err));
     o.onError?.(err);
+    render();
   };
 
   async function reopenSaved() {
@@ -150,8 +234,13 @@ export function createFolderPanel(o) {
       el.fallback.hidden = false;
       el.fallback.addEventListener('change', async () => {
         showError('');
-        try { setStatus('Reading folder…'); await o.store.importFromFileList(el.fallback.files); await refresh(); announceSources(o.announce || []); }
-        catch (err) { fail(err); await refresh(); }
+        try {
+          reading = true; renderSummary();
+          await o.store.importFromFileList(el.fallback.files);
+          reading = false;
+          await refresh();
+          announceSources(o.announce || []);
+        } catch (err) { fail(err); await refresh(); }
         finally { el.fallback.value = ''; }
       });
     }
@@ -159,12 +248,15 @@ export function createFolderPanel(o) {
   el.clear?.addEventListener('click', async () => {
     showError('');
     try { await o.store.disconnect(); } catch (err) { fail(err); }
+    userOpen = null;      // back to the default: open, so Choose folder shows
+    checkBtn = null;
     await refresh();
     announceSources(o.announce || []);
   });
   el.toggle?.addEventListener('click', () => {
-    setPref(prefKey, { ...(getPref(prefKey) || {}), collapsed: !collapsed() });
-    renderBody();
+    userOpen = !isOpen();
+    if (userOpen) flag = '';   // seen
+    render();
   });
 
   /**
@@ -185,22 +277,23 @@ export function createFolderPanel(o) {
         if (changed || !loaded) {
           // A tab that re-reads on every visit (Neighbourhood's edits) cannot tell new from same.
           const fresh = loaded && !o.rereadEachVisit;
-          await runImport(handle, { note: fresh ? `New data read from the folder at ${clock()}.` : null });
+          await runImport(handle, { note: fresh ? `New data read from the folder at ${clock()}.` : null, fresh });
         } else {
           checkNote = upd ? `Checked the folder for new data at ${clock()}: none.` : '';
-          if (loaded) setStatus(summaryText(await o.store.getManifest()));
+          if (loaded) renderStatus();
         }
       } catch (err) { fail(err); }
       return;
     }
-    if (perm === 'prompt' && el.status && !el.status.querySelector('[data-role="check-folder"]')) {
+    if (perm === 'prompt' && !checkBtn) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.dataset.role = 'check-folder';
-      btn.className = 'text-xs underline text-accent-600 ml-1';
-      btn.textContent = loaded ? 'Check the folder for new data' : 'Re-open the saved folder';
+      btn.className = 'cmhc-folder-check';
+      btn.textContent = loaded ? 'Check for new data' : 'Re-open the saved folder';
       btn.addEventListener('click', async () => {
-        btn.remove();
+        checkBtn = null;
+        renderSummary();
         try {
           const h = await reopenSaved();
           if (!h) return;
@@ -208,12 +301,13 @@ export function createFolderPanel(o) {
           await autoRefresh();
         } catch (err) { fail(err); }
       });
-      el.status.appendChild(btn);
+      checkBtn = btn;
+      renderSummary();
     }
   }
 
   // Check again when this tab is opened or the window comes back into view.
-  const onScreen = () => !!el.status && el.status.getClientRects().length > 0;
+  const onScreen = () => !!el.summary && el.summary.getClientRects().length > 0;
   const recheck = () => {
     if (!onScreen() || Date.now() - lastCheck < 30_000) return;
     autoRefresh().catch(fail);
@@ -222,6 +316,10 @@ export function createFolderPanel(o) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') recheck(); });
   window.addEventListener('focus', recheck);
 
-  renderBody();
-  return { refresh, autoRefresh, showError, setStatus, isLoaded: () => loaded };
+  render();
+  return {
+    refresh, autoRefresh, showError,
+    setStatus: (text) => { if (el.status) el.status.textContent = text; },
+    isLoaded: () => loaded,
+  };
 }
