@@ -45,8 +45,10 @@
                  class="w-56 max-w-full rounded border border-primary-400 bg-white/95 px-2 py-1 text-sm text-neutral-900 placeholder:text-neutral-400" />
         </label>
         </div>
-        <p id="group-tagline-housing" class="text-sm text-primary-100">Historical trends, comparison tables and charts spanning Canadian rental, construction, housing stock, affordability, census demographics and economic indicators — Manitoba, Saskatchewan, Alberta &amp; British Columbia in full detail (incl. municipalities); major centres elsewhere.</p>
-        <p id="group-tagline-local" class="text-sm text-primary-100" hidden>Market indicators from various copyrighted sources that are read from folders on your computer, never uploaded. Currently works with various Manitoba data and requires sharing from Jason Schellenberg with other confirmed legal subscribers to such data sources. Market Discount Rates and Altus Costs are the exceptions: they use published survey and cost-guide data, so they work without a folder.</p>
+        <!-- Taglines hide below 768px (phones; 200% zoom on a laptop) so the
+             header does not fill the screen; the tab bar says the same. -->
+        <p id="group-tagline-housing" class="text-sm text-primary-100 max-md:hidden">Historical trends, comparison tables and charts spanning Canadian rental, construction, housing stock, affordability, census demographics and economic indicators — Manitoba, Saskatchewan, Alberta &amp; British Columbia in full detail (incl. municipalities); major centres elsewhere.</p>
+        <p id="group-tagline-local" class="text-sm text-primary-100 max-md:hidden" hidden>Market indicators from various copyrighted sources that are read from folders on your computer, never uploaded. Currently works with various Manitoba data and requires sharing from Jason Schellenberg with other confirmed legal subscribers to such data sources. Market Discount Rates and Altus Costs are the exceptions: they use published survey and cost-guide data, so they work without a folder.</p>
       </div>
     </header>
 
