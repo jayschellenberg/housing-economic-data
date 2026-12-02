@@ -14,6 +14,7 @@
  */
 
 let menus = [];
+const wired = new WeakSet();   // menu roots (and the document) already wired
 
 const visibleItems = (m) => [...m.panel.querySelectorAll('.cmhc-menu-item')].filter((b) => !b.hidden);
 
@@ -92,10 +93,19 @@ export function initNavMenus() {
     panel: root.querySelector('.cmhc-menu-panel'),
     current: root.querySelector('.cmhc-menu-current'),
   })).filter((m) => m.trigger && m.panel);
-  for (const m of menus) wire(m);
-  document.addEventListener('pointerdown', (e) => {
-    for (const m of menus) if (!m.root.contains(e.target)) close(m);
-  });
+  // Called twice on the site (nav-boot.js early, then main.js): wire each
+  // menu, and the document, only once or a click would open and close it.
+  for (const m of menus) {
+    if (wired.has(m.root)) continue;
+    wired.add(m.root);
+    wire(m);
+  }
+  if (!wired.has(document)) {
+    wired.add(document);
+    document.addEventListener('pointerdown', (e) => {
+      for (const m of menus) if (!m.root.contains(e.target)) close(m);
+    });
+  }
   // Measure once the web font is in, or the widths are for the fallback face.
   (document.fonts?.ready ?? Promise.resolve()).then(measureNameWidths);
 }

@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Housing & Economic Data</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -227,7 +228,9 @@
           No data for this filter combination.
         </div>
 
-        <section class="grid md:grid-cols-2 gap-4" id="chart-grid"></section>
+        <!-- Starts busy ("Loading…", busy.js) so the grid is not blank while the
+             script and first shard arrive; main.js clears it after the first render. -->
+        <section class="grid md:grid-cols-2 gap-4 cmhc-busy" id="chart-grid" aria-busy="true"></section>
 
         <!-- Survey-zone / neighbourhood picker map. Kept at the bottom of the
              page until fully tested, matching the other map views. -->
@@ -2837,6 +2840,8 @@
         Refresh schedule: CMHC pipeline runs monthly + on each CMHC release window (late Jan, late Jul); Bank of Canada &amp; Statistics Canada indicators refresh weekly.
       </p>
     </footer>
-    <script type="module" src="./src/main.js"></script>
+    <!-- A small entry that wires the menus, then loads main.js (and the chart
+         libraries it imports) as a separate chunk. -->
+    <script type="module" src="./src/nav-boot.js"></script>
   </body>
 </html>

@@ -267,6 +267,8 @@ function setupTabs(initial, onActivate) {
   for (const [key, t] of Object.entries(tabs)) {
     t.btn?.addEventListener('click', () => activate(key));
   }
+  // Tab clicks are handled here from now on (nav-boot.js stops standing in).
+  window.dispatchEvent(new CustomEvent('hed:tabs-ready'));
   // The "Local Data" header link opens that group on its first tab. The
   // housing link keeps its plain href="./" so it still resets the filters.
   document.getElementById('group-link-local')?.addEventListener('click', (e) => {
@@ -347,7 +349,7 @@ async function bootstrap() {
     capabilities,
     categoryOrder: CATEGORY_ORDER,
     initialState,
-    onChange: (s) => { renderAll(s); chartsMap.render(s); },
+    onChange: (s) => { withBusy(['chart-grid'], renderAll(s)); chartsMap.render(s); },
   });
 
   // Copy-link button
@@ -564,7 +566,8 @@ async function bootstrap() {
     getNodes:   () => [...document.querySelectorAll('#mi-snapshot .cmhc-kpi')],
   });
 
-  await renderAll(filters.getState());
+  // Settling this clears the "Loading…" the grid starts with in index.html.
+  await withBusy(['chart-grid'], renderAll(filters.getState()));
   chartsMap.render(filters.getState());
 
   async function renderAll(state) {
@@ -612,5 +615,6 @@ async function bootstrap() {
 bootstrap().catch(err => {
   console.error('[bootstrap]', err);
   const grid = document.getElementById('chart-grid');
+  grid?.removeAttribute('aria-busy');
   if (grid) grid.innerHTML = `<div class="text-red-700 text-sm">Failed to load data: ${err.message}</div>`;
 });
