@@ -1741,6 +1741,20 @@
         </section>
 
         <section>
+          <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2">Cities on charts and tables</h2>
+          <div id="nm-cities" class="grid gap-1 text-sm"></div>
+        </section>
+
+        <section>
+          <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2">Winnipeg (Colliers)</h2>
+          <label class="flex items-start gap-1 text-sm cursor-pointer">
+            <input id="nm-wpg" type="checkbox" class="mt-1" disabled />
+            <span>Overlay Colliers Winnipeg going-in cap rates and show Winnipeg's spread over each city</span>
+          </label>
+          <p id="nm-wpg-note" class="text-xs text-neutral-500 mt-1">Read from the Cap Rates tab's folder (<code>CapRates</code>); each property type compares Colliers' Winnipeg average with Newmark's city averages.</p>
+        </section>
+
+        <section>
           <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2">Charts from</h2>
           <input id="nm-year-from" type="number" min="2000" max="2100" placeholder="year" class="w-24 border border-neutral-300 rounded px-2 py-1 text-sm" />
           <p class="text-xs text-neutral-500 mt-1">Leave blank for all history (survey rates from 2021; overall cap rates from 2006).</p>

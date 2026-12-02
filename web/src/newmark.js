@@ -13,6 +13,10 @@
  *     then the chosen survey edition's full table by city and class.
  *   - Investor demand (momentum ratio), national figures the Trends Survey
  *     quotes, and its commentary, verbatim.
+ *   - Each city, and the Canadian average, can be turned off (Jason,
+ *     2026-12-02). Colliers' Winnipeg going-in cap rate (the Cap Rates tab's
+ *     folder) can be overlaid, with Winnipeg's spread over each city per
+ *     edition and on average.
  *
  * NO DATA SHIPS WITH THE SITE. The figures are in brokerage.json (sector
  * 'investment'), parsed by Brokerage-Reports/ingest/parse_brokerage.py and
@@ -31,6 +35,8 @@ import {
   metricLabel, unitOfMetric, rateComparisonInput, mergeIdenticalSeries, INVESTMENT_PUBLISHER,
 } from './brokerage-data.js';
 import * as store from './brokerage-store.js';
+import * as capStore from './cap-rates-store.js';
+import { lowRiseOnce } from './cap-rates-data.js';
 import { onSourcesUpdated } from './market-data-channel.js';
 
 const PREF_KEY = 'newmark.v1';
@@ -78,6 +84,19 @@ const CITY_ORDER = ['Vancouver', 'Calgary', 'Edmonton', 'Toronto', 'Montreal', '
 const cityLabel = (g) => (g === 'Canada' ? 'Canada (average)' : g);
 const AVERAGE_COLOUR = '#334155';
 const SURVEY_SUB = 'Newmark V&A survey; Q1 = 1Q edition, Q3 = Mid-Year Update';
+const SOURCE_COLLIERS = 'Colliers, Winnipeg cap rate reports';
+const WINNIPEG = 'Winnipeg (Colliers)';
+const WINNIPEG_COLOUR = '#b91c1c';
+
+// The Colliers Winnipeg classes that stand against each Newmark type. Newmark
+// surveys strip retail only (grocery-anchored and unanchored), so Winnipeg's
+// malls and power centres are left out of its retail average.
+const COLLIERS_TYPES = {
+  Multifamily: { type: 'Multi-Family' },
+  Industrial: { type: 'Industrial' },
+  Office: { type: 'Office' },
+  Retail: { type: 'Retail', classes: ['Strip (Anchored)', 'Strip (Non-Anchored)', 'Neighbourhood Strip', 'Grocery/Community Centre', 'Community Centre'] },
+};
 
 /** '2026Q3' -> 'Mid-Year 2026', '2025Q1' -> '1Q 2025'. */
 export function editionLabel(period) {
@@ -149,10 +168,11 @@ export function cityAverage(idx, type, geo, metric) {
 const inFrom = (date, from) => !from || date.slice(0, 4) >= String(from);
 
 /** One line per city (Canada average last) for a metric. */
-export function measureInput(chartId, idx, type, metric, from = null) {
+export function measureInput(chartId, idx, type, metric, from = null, cities = null) {
   const records = [];
   const seriesMeta = [];
   for (const geo of typeCities(idx, type)) {
+    if (cities && !cities.has(geo)) continue;
     const pts = cityAverage(idx, type, geo, metric).filter(p => inFrom(p.date, from));
     if (!pts.length) continue;
     const id = `${chartId}:${geo}`;
@@ -171,9 +191,10 @@ export function compareInput(chartId, idx, geo, segment, from = null) {
 }
 
 /** The edition's table for a type: rows [{ geo, segment, label, cells }] grouped by city. */
-export function editionTable(idx, type, period) {
+export function editionTable(idx, type, period, cities = null) {
   const rows = [];
   for (const geo of typeCities(idx, type)) {
+    if (cities && !cities.has(geo)) continue;
     for (const seg of typeSegments(idx, type)) {
       const cells = {};
       let any = false;
@@ -186,6 +207,74 @@ export function editionTable(idx, type, period) {
     }
   }
   return { rows };
+}
+
+/**
+ * Colliers' Winnipeg going-in cap rate for a Newmark type, per quarter: the
+ * mean of its class mid-points (a low-rise figure carried as both (A) and (B)
+ * counts once), in percent. [{ period: '2025Q3', date, value }]
+ */
+export function colliersWinnipeg(capData, type) {
+  const map = COLLIERS_TYPES[type];
+  if (!map || !capData?.rows) return [];
+  const by = new Map();
+  for (const r of lowRiseOnce(capData.rows)) {
+    if (r.firm !== 'Colliers' || (r.market && r.market !== 'Winnipeg') || r.type !== map.type || r.mid == null) continue;
+    if (map.classes && !map.classes.includes(r.subtype)) continue;
+    const period = String(r.quarter || '').replace(/\s+/g, '');
+    if (!by.has(period)) by.set(period, { period, date: r.date, sum: 0, n: 0 });
+    const b = by.get(period);
+    b.sum += r.mid; b.n += 1;
+  }
+  return [...by.values()].sort((a, b) => a.date.localeCompare(b.date))
+    .map(b => ({ period: b.period, date: b.date, value: Math.round((b.sum / b.n) * 1e6) / 1e4 }));
+}
+
+/**
+ * Winnipeg minus a city, in basis points, for each Newmark edition that has
+ * a Colliers figure for the same quarter (1Q edition vs Q1, Mid-Year vs Q3).
+ * Positive = Winnipeg's going-in cap is higher. [{ period, date, value }]
+ */
+export function spreadSeries(wpg, city) {
+  const w = new Map(wpg.map(p => [p.period, p.value]));
+  return city.filter(p => w.has(p.period) && p.value != null)
+    .map(p => ({ period: p.period, date: p.date, value: Math.round((w.get(p.period) - p.value) * 100) }));
+}
+
+/**
+ * A city and class's typical spreads over its going-in cap rate, in basis
+ * points, over the editions from `from`: terminal cap minus going-in (Newmark's
+ * reversion spread) and discount rate minus going-in. Each is spreadSummary()
+ * of the per-edition differences; null when no edition has both rates.
+ */
+export function rateSpreads(idx, geo, segment, from = null) {
+  const cap = new Map((series(idx, geo, segment, 'cap_rate')?.points || [])
+    .filter(p => p.value != null && inFrom(p.date, from)).map(p => [p.period, p]));
+  const over = (metric) => spreadSummary((series(idx, geo, segment, metric)?.points || [])
+    .filter(p => p.value != null && cap.has(p.period))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(p => ({ period: p.period, date: p.date, value: Math.round((p.value - cap.get(p.period).value) * 100) })));
+  return { terminal: over('terminal_cap_rate'), discount: over('discount_rate') };
+}
+
+const sign = (v) => `${v > 0 ? '+' : ''}${v}`;
+const signedBps = (v) => `${sign(v)} bps`;
+/** '+75 bps (+50 to +100)', or '+50 bps' when every edition agrees. */
+export function spreadText(sum) {
+  if (!sum) return '**';
+  return sum.low === sum.high ? signedBps(sum.average) : `${signedBps(sum.average)} (${sign(sum.low)} to ${sign(sum.high)})`;
+}
+
+/** Latest, average, low and high of a spread series; null when empty. */
+export function spreadSummary(spread) {
+  if (!spread.length) return null;
+  const vals = spread.map(p => p.value);
+  const last = spread[spread.length - 1];
+  return {
+    latest: last.value, latestPeriod: last.period,
+    average: Math.round(vals.reduce((a, b) => a + b, 0) / vals.length),
+    low: Math.min(...vals), high: Math.max(...vals), n: vals.length,
+  };
 }
 
 // --- Tab ---------------------------------------------------------------------------
@@ -210,7 +299,8 @@ export async function initNewmark() {
     $grid, $empty: $('nm-empty'), $controls: $('nm-controls'),
     $edition: $('nm-edition'), $city: $('nm-city'), $types: $('nm-types'), $measures: $('nm-measures'),
     $jump: $('nm-jump-list'), $yearFrom: $('nm-year-from'), $xlsx: $('nm-download-xlsx'),
-    data: null, idx: null, cards: new Map(), prefs: loadPrefs(),
+    $cities: $('nm-cities'), $wpg: $('nm-wpg'), $wpgNote: $('nm-wpg-note'),
+    data: null, idx: null, capData: null, cards: new Map(), prefs: loadPrefs(),
   };
   if (!store.storeAvailable()) {
     $('nm-folder-error').textContent = 'This browser cannot hold the data locally (IndexedDB is unavailable).';
@@ -231,6 +321,7 @@ export async function initNewmark() {
   ui.$edition.addEventListener('change', () => { ui.prefs = savePrefs({ edition: ui.$edition.value }); render(); });
   ui.$city.addEventListener('change', () => { ui.prefs = savePrefs({ city: ui.$city.value }); render(); });
   ui.$yearFrom.addEventListener('change', () => { ui.prefs = savePrefs({ yearFrom: ui.$yearFrom.value || null }); render(); });
+  ui.$wpg.addEventListener('change', () => { ui.prefs = savePrefs({ winnipeg: ui.$wpg.checked }); render(); });
   ui.$xlsx?.addEventListener('click', () => exportData().catch((err) => {
     console.error('[newmark excel]', err);
     ui.panel.showError('Excel export failed: ' + (err?.message || err));
@@ -238,13 +329,31 @@ export async function initNewmark() {
   await ui.panel.refresh();
   // Refill when the Local Data strip (or the Brokerage Reports tab) loads the folder.
   onSourcesUpdated(['brokerage'], () => ui.panel.refresh());
+  // The Winnipeg overlay reads the Cap Rates tab's store.
+  onSourcesUpdated(['caprates'], () => loadColliers().then(() => { renderWinnipegControl(); render(); }));
+  window.addEventListener('hed:cap-rates-updated', () => loadColliers().then(() => { renderWinnipegControl(); render(); }));
   await ui.panel.autoRefresh();
+}
+
+async function loadColliers() {
+  try { ui.capData = (await capStore.getData()) || null; } catch { ui.capData = null; }
+}
+
+function renderWinnipegControl() {
+  const has = !!ui.capData?.rows?.some(r => r.firm === 'Colliers');
+  ui.$wpg.disabled = !has || !hasRates();
+  ui.$wpg.checked = has && !!ui.prefs.winnipeg;
+  ui.$wpgNote.textContent = has
+    ? 'Colliers’ Winnipeg average for each property type (retail: strip and community centres, as Newmark surveys strips only), against Newmark’s city averages for the same quarter.'
+    : 'No Colliers cap rates are loaded. Choose the AppMarketData folder on the Cap Rates tab (or in the Local Data strip) to use this.';
 }
 
 async function load() {
   ui.data = (await store.getData()) || null;
   ui.idx = ui.data ? seriesIndex(ui.data) : null;
+  await loadColliers();
   renderControls();
+  renderWinnipegControl();
   render();
   return !!ui.data;
 }
@@ -257,7 +366,10 @@ function renderControls() {
   const ok = hasRates();
   for (const el of [ui.$edition, ui.$city]) el.disabled = !ok;
   ui.$yearFrom.value = ui.prefs.yearFrom || '';
-  if (!ok) { ui.$edition.replaceChildren(); ui.$city.replaceChildren(); ui.$types.replaceChildren(); ui.$measures.replaceChildren(); return; }
+  if (!ok) {
+    for (const el of [ui.$edition, ui.$city, ui.$types, ui.$measures, ui.$cities]) el.replaceChildren();
+    return;
+  }
 
   const eds = surveyEditions(ui.idx);
   ui.$edition.replaceChildren(...eds.map(p => new Option(editionLabel(p), p)));
@@ -284,6 +396,7 @@ function renderControls() {
       $box.appendChild(label);
     }
   };
+  checklist(ui.$cities, cities.map(g => ({ key: g, label: cityLabel(g) })), 'cities');
   checklist(ui.$types, SECTIONS, 'sections');
   checklist(ui.$measures, [...MEASURES.map(m => ({ key: m.metric, label: `${m.short} by city` })),
     { key: COMPARE, label: 'Chosen city: three rates per class' }], 'measures');
@@ -311,6 +424,8 @@ function render() {
   const measures = enabled('measures', [...MEASURES.map(m => m.metric), COMPARE]);
   const edition = ui.$edition.value;
   const city = ui.$city.value;
+  const cities = enabled('cities', typeCities(ui.idx));
+  const wpgOn = ui.prefs.winnipeg && !ui.$wpg.disabled;
   const from = yearFrom();
   const monthFrom = from ? `${from}-01` : null;
   const drawn = [];
@@ -325,13 +440,13 @@ function render() {
     drawn.push({ id, label: jumpLabel });
     return section.querySelector('[data-role="cards"]');
   };
-  const chart = ($cards, id, title, input, { source, subtitle, dashedIds = [], colours = {}, layered = false }) => {
+  const chart = ($cards, id, title, input, { source, subtitle, dashedIds = [], colours = {}, layered = false, signed = false }) => {
     const card = buildIndicatorCard($cards, {
       chartId: id, fileStem: id, title, sourceLabel: source, table: true, zeroBased: true,
       // As on Cap Rates: "Source: …" alone, bottom-right, 10 pt; no company
       // name on a figure that reproduces a publisher's survey.
-      sourceInCaption: true, signed: false, captionPt: 10, mirrorY: false,
-      description: 'Newmark Valuation & Advisory survey figures, read from a file on your computer and not published with this site.',
+      sourceInCaption: true, signed, captionPt: 10, mirrorY: false,
+      description: 'Newmark Valuation & Advisory survey figures (and Colliers’ Winnipeg cap rates when overlaid), read from files on your computer and not published with this site.',
     });
     // `layered`: coinciding lines stay visible (thick-under-thin), as on Brokerage Reports.
     card.render(input.records, input.seriesMeta, { rangeSubtitle: 'month', monthFrom, subtitle, dashedIds, seriesColours: colours, layered });
@@ -363,28 +478,41 @@ function render() {
     for (const m of MEASURES) {
       if (!measures.has(m.metric)) continue;
       const id = `newmark_${slug(t.key)}_${m.metric}`;
-      const input = measureInput(id, ui.idx, t.key, m.metric, from);
+      const input = measureInput(id, ui.idx, t.key, m.metric, from, cities);
+      // Winnipeg starts with Newmark's first edition, not Colliers' 2010 history.
+      const first = input.records.reduce((d, r) => (!d || r.date < d ? r.date : d), null);
+      const overlay = wpgOn && m.metric === 'cap_rate' ? winnipegLine(id, t.key, from, first) : null;
+      if (overlay) { input.records.push(...overlay.records); input.seriesMeta.push(overlay.meta); }
       if (!input.records.length) continue;
       const avg = input.seriesMeta.find(s => s.geo === 'Canada');
-      chart($cards, id, `Canadian ${t.label} ${m.label}`, input, {
-        source: SOURCE_SURVEY,
-        subtitle: `${SURVEY_SUB}; each city's average across its classes${m.metric === 'terminal_cap_rate' ? '; terminal = going-in + reversion spread' : ''}`,
-        colours: avg ? { [avg.id]: AVERAGE_COLOUR } : {},
+      const colours = avg ? { [avg.id]: AVERAGE_COLOUR } : {};
+      if (overlay) colours[overlay.meta.id] = WINNIPEG_COLOUR;
+      chart($cards, id, `Canadian ${t.label} ${m.label}${overlay ? ' vs Winnipeg' : ''}`, input, {
+        source: overlay ? `${SOURCE_SURVEY}; ${SOURCE_COLLIERS}` : SOURCE_SURVEY,
+        subtitle: `${SURVEY_SUB}; each city's average across its classes${m.metric === 'terminal_cap_rate' ? '; terminal = going-in + reversion spread' : ''}`
+          + (overlay ? '; Winnipeg = Colliers, every quarter, dashed' : ''),
+        colours, dashedIds: overlay ? [overlay.meta.id] : [],
       });
     }
+    if (wpgOn) renderSpreads($cards, t, cities, from);
     if (measures.has(COMPARE)) {
       for (const seg of typeSegments(ui.idx, t.key)) {
         const id = `newmark_${slug(seg)}_${slug(city)}_compare`;
         const input = compareInput(id, ui.idx, city, seg, from);
         if (!input.records.length) continue;
+        const sp = rateSpreads(ui.idx, city, seg, from);
+        const typical = sp.terminal || sp.discount
+          ? `. Typical spread over going-in: terminal ${spreadText(sp.terminal)}, discount ${spreadText(sp.discount)}`
+          : '';
         chart($cards, id, `${cityLabel(city)} ${t.label} ${shortSegment(seg, t.key)}: Going-In vs Terminal Cap vs Discount Rate`, input, {
-          source: SOURCE_SURVEY, subtitle: `${SURVEY_SUB}; terminal = going-in + reversion spread`,
+          source: SOURCE_SURVEY, subtitle: `${SURVEY_SUB}; terminal = going-in + reversion spread${typical}`,
           dashedIds: input.dashedIds, layered: true,
         });
       }
+      renderRateSpreadTable($cards, t, city, from);
     }
     editionCard($cards, `newmark_${slug(t.key)}_table`, `Canadian ${t.label} Investment Rates — ${editionLabel(edition)}`,
-      'By city and class, as printed in Newmark’s survey', editionTable(ui.idx, t.key, edition));
+      'By city and class, as printed in Newmark’s survey', editionTable(ui.idx, t.key, edition, cities));
   }
 
   if (sections.has('momentum')) renderMomentum(newSection);
@@ -405,6 +533,75 @@ function render() {
     p.textContent = 'Nothing selected under Show.';
     $grid.appendChild(p);
   }
+}
+
+/** The chosen city's typical spreads over going-in cap, one row per class. */
+function renderRateSpreadTable($cards, t, city, from) {
+  const rows = [];
+  for (const seg of typeSegments(ui.idx, t.key)) {
+    const sp = rateSpreads(ui.idx, city, seg, from);
+    if (!sp.terminal && !sp.discount) continue;
+    const n = Math.max(sp.terminal?.n || 0, sp.discount?.n || 0);
+    rows.push([shortSegment(seg, t.key), spreadText(sp.terminal), spreadText(sp.discount), String(n)]);
+  }
+  simpleTable($cards, `newmark_${slug(t.key)}_${slug(city)}_rate_spreads`,
+    `${cityLabel(city)} ${t.label}: Typical Spreads over Going-In Cap Rate`,
+    'Average over the editions charted, basis points, with the range; terminal − going-in = Newmark’s reversion spread',
+    ['Class', 'Terminal − going-in', 'Discount − going-in', 'Editions'], rows, SOURCE_SURVEY);
+}
+
+/** Colliers' Winnipeg line for a by-city going-in cap chart; null when there is none. */
+function winnipegLine(chartId, type, from, firstDate = null) {
+  const pts = colliersWinnipeg(ui.capData, type).filter(p => inFrom(p.date, from) && (!firstDate || p.date >= firstDate));
+  if (!pts.length) return null;
+  const id = `${chartId}:Winnipeg`;
+  return {
+    records: pts.map(p => ({ id, date: p.date, value: p.value })),
+    meta: { id, chartLabel: WINNIPEG, units: 'percent', provider: 'local', frequency: 'quarterly', geo: 'Winnipeg' },
+  };
+}
+
+/** Winnipeg's going-in cap spread over each city: a chart per edition, then the summary table. */
+function renderSpreads($cards, t, cities, from) {
+  const wpg = colliersWinnipeg(ui.capData, t.key);
+  if (!wpg.length) return;
+  const id = `newmark_${slug(t.key)}_winnipeg_spread`;
+  const records = [];
+  const seriesMeta = [];
+  const rows = [];
+  for (const geo of typeCities(ui.idx, t.key)) {
+    if (!cities.has(geo)) continue;
+    const spread = spreadSeries(wpg, cityAverage(ui.idx, t.key, geo, 'cap_rate')).filter(p => inFrom(p.date, from));
+    const sum = spreadSummary(spread);
+    if (!sum) continue;
+    const sid = `${id}:${geo}`;
+    for (const p of spread) records.push({ id: sid, date: p.date, value: p.value });
+    seriesMeta.push({ id: sid, chartLabel: cityLabel(geo), units: 'bps', provider: 'local', frequency: 'quarterly', geo });
+    rows.push({ geo, ...sum });
+  }
+  if (!rows.length) return;
+  const avg = seriesMeta.find(s => s.geo === 'Canada');
+  const buildCard = buildIndicatorCard($cards, {
+    chartId: id, fileStem: id, title: `Winnipeg ${t.label} Going-In Cap Spread over Canadian Cities`,
+    sourceLabel: `${SOURCE_COLLIERS}; ${SOURCE_SURVEY}`, table: true, zeroBased: true,
+    sourceInCaption: true, signed: true, captionPt: 10, mirrorY: false,
+    description: 'Colliers’ Winnipeg going-in cap rate minus each city’s Newmark going-in cap rate, read from files on your computer and not published with this site.',
+  });
+  buildCard.render(records, seriesMeta, {
+    rangeSubtitle: 'month', monthFrom: from ? `${from}-01` : null,
+    subtitle: 'Winnipeg (Colliers) minus city (Newmark), basis points; positive = Winnipeg higher. Colliers quarter matching each edition (1Q = Q1, Mid-Year = Q3)',
+    seriesColours: avg ? { [avg.id]: AVERAGE_COLOUR } : {},
+  });
+  ui.cards.set(id, { card: buildCard.card });
+  const bps = (v) => `${v > 0 ? '+' : ''}${v} bps`;
+  const head = ['City', `Latest (${editionLabel(rows[0].latestPeriod)})`, 'Average', 'Low', 'High', 'Editions'];
+  const allAvg = Math.round(rows.filter(r => r.geo !== 'Canada').reduce((a, r) => a + r.average, 0) / Math.max(1, rows.filter(r => r.geo !== 'Canada').length));
+  const body = rows.map(r => [cityLabel(r.geo), r.latestPeriod === rows[0].latestPeriod ? bps(r.latest) : `${bps(r.latest)} (${editionLabel(r.latestPeriod)})`,
+    bps(r.average), bps(r.low), bps(r.high), String(r.n)]);
+  if (rows.filter(r => r.geo !== 'Canada').length > 1) body.push(['Average of the cities shown', '', bps(allAvg), '', '', '']);
+  simpleTable($cards, `${id}_table`, `Winnipeg ${t.label} Going-In Cap Spread — Summary`,
+    'Winnipeg (Colliers) minus city (Newmark), basis points, over the editions charted; positive = Winnipeg higher',
+    head, body, `${SOURCE_COLLIERS}; ${SOURCE_SURVEY}`);
 }
 
 function renderMomentum(newSection) {
@@ -566,6 +763,28 @@ async function exportData() {
     }
     ws.addRow([EDITION_NOTE.replace('** =', 'Blank =')]).font = { italic: true };
     ws.getColumn(1).width = 18; ws.getColumn(2).width = 26;
+  }
+  if (ui.prefs.winnipeg && !ui.$wpg.disabled) {
+    const ws = wb.addWorksheet('Winnipeg spreads');
+    ws.addRow(['Winnipeg (Colliers) going-in cap minus city (Newmark), basis points; positive = Winnipeg higher']).font = { bold: true };
+    ws.addRow([`Source: ${SOURCE_COLLIERS}; ${SOURCE_SURVEY}`]);
+    ws.addRow([]);
+    ws.addRow(['Property type', 'City', 'Edition', 'Winnipeg cap', 'City cap', 'Spread (bps)']).font = { bold: true };
+    const cities = enabled('cities', typeCities(ui.idx));
+    for (const t of TYPES) {
+      const wpg = colliersWinnipeg(ui.capData, t.key);
+      const w = new Map(wpg.map(p => [p.period, p.value]));
+      for (const geo of typeCities(ui.idx, t.key)) {
+        if (!cities.has(geo)) continue;
+        const cityPts = cityAverage(ui.idx, t.key, geo, 'cap_rate');
+        const byPeriod = new Map(cityPts.map(p => [p.period, p.value]));
+        for (const s of spreadSeries(wpg, cityPts)) {
+          const r = ws.addRow([t.label, cityLabel(geo), editionLabel(s.period), frac(w.get(s.period)), frac(byPeriod.get(s.period)), s.value]);
+          r.getCell(4).numFmt = '0.00%'; r.getCell(5).numFmt = '0.00%';
+        }
+      }
+    }
+    [16, 18, 16, 13, 11, 12].forEach((wd, i) => { ws.getColumn(i + 1).width = wd; });
   }
   const srcById = new Map((ui.data.sources || []).map(s => [s.id, s]));
   const all = wb.addWorksheet('All Newmark figures');
