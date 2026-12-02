@@ -25,7 +25,7 @@ import {
 } from './zoning-data.js';
 import * as store from './zoning-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
-import { createFolderPanel } from './folder-panel.js';
+import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 
 const PREF_KEY = 'zoning.v1';
 const CURRENCY_TIMEOUT_MS = 8000;
@@ -72,10 +72,8 @@ export async function initZoning() {
   }
   ui.panel = createFolderPanel({
     prefix: 'zn', store, what: 'zoning data', folder: 'Zoning',
-    describe: (m) => {
-      const when = m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : '';
-      return `${m.municipalities} municipalities, ${m.zones} zones, read ${when}`;
-    },
+    headline: (m) => `${pf.count(m.municipalities)} municipalities · ${pf.count(m.zones)} zones`,
+    facts: (m) => [['Municipalities', pf.count(m.municipalities)], ['Zones', pf.count(m.zones)]],
     reload: loadFromStore,
   });
   wireControls();

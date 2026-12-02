@@ -25,7 +25,7 @@ import {
   averageByFirm, combineTypes, quarterTable, toCardInput, fmtRate, defaultYearFrom, firmLabel, carriedNote,
 } from './cap-rates-data.js';
 import * as store from './cap-rates-store.js';
-import { createFolderPanel } from './folder-panel.js';
+import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
 
 const PREF_KEY = 'capRates.v1';
@@ -77,10 +77,8 @@ export async function initCapRates() {
   // Data folder section: choose / reload / disconnect / hide, shared by every Local Data tab.
   ui.panel = createFolderPanel({
     prefix: 'cr', store, what: 'cap-rate data', folder: 'CapRates',
-    describe: (s) => {
-      const when = s.imported_at ? new Date(s.imported_at).toLocaleString('en-CA') : '';
-      return `${s.quarters} quarters (${s.first} to ${s.last}), ${s.rows} rows, read ${when}`;
-    },
+    headline: (s) => [`${pf.count(s.quarters)} quarters`, pf.span(s.first, s.last)].filter(Boolean).join(' · '),
+    facts: (s) => [['Quarters', pf.count(s.quarters)], ['Covers', pf.span(s.first, s.last)], ['Rows', pf.count(s.rows)]],
     reload: loadFromStore,
     // other tabs on this store redraw (Cap vs Interest, Rent Comparison, Newmark)
     announce: ['caprates'],

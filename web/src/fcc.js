@@ -23,7 +23,7 @@ import {
   markRegions, fmtMoney, fmtPct, fmtRange, filterRegions, regionNames, summaryRows,
 } from './fcc-data.js';
 import * as store from './fcc-store.js';
-import { createFolderPanel } from './folder-panel.js';
+import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
 
 const PREF_KEY = 'fcc.v1';
@@ -84,11 +84,8 @@ export async function initFcc() {
   // Data folder section: choose / reload / disconnect / hide, shared by every Local Data tab.
   ui.panel = createFolderPanel({
     prefix: 'fc', store, what: 'FCC farmland data', folder: 'FCCFarmland',
-    describe: (s) => {
-      const when = s.imported_at ? new Date(s.imported_at).toLocaleString('en-CA') : '';
-      const span = s.first && s.last ? `${s.first} to ${s.last}` : '';
-      return `${s.reports} reports (${span}), read ${when}`;
-    },
+    headline: (s) => [`${pf.count(s.reports)} reports`, pf.span(s.first, s.last)].filter(Boolean).join(' · '),
+    facts: (s) => [['Reports', pf.count(s.reports)], ['Covers', pf.span(s.first, s.last)]],
     reload: loadFromStore,
   });
   wireControls();

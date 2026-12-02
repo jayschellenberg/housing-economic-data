@@ -12,7 +12,7 @@
 
 import { buildCapVsInterest, rerenderCapVsInterest, RATE_SHARDS } from './cap-vs-interest.js';
 import * as capStore from './cap-rates-store.js';
-import { createFolderPanel } from './folder-panel.js';
+import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
 
 
@@ -62,7 +62,8 @@ export async function initCapVsInterestTab() {
   if (capStore.storeAvailable()) {
     const panel = createFolderPanel({
       prefix: 'cvi', store: capStore, what: 'cap-rate data', folder: 'CapRates',
-      describe: (m) => `${m.quarters} quarters (${m.first} to ${m.last}), ${m.rows} rows, read ${m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : ''}`,
+      headline: (m) => [`${pf.count(m.quarters)} quarters`, pf.span(m.first, m.last)].filter(Boolean).join(' · '),
+      facts: (m) => [['Quarters', pf.count(m.quarters)], ['Covers', pf.span(m.first, m.last)], ['Rows', pf.count(m.rows)]],
       // cap-vs-interest.js redraws its overlays on this event.
       reload: async () => { window.dispatchEvent(new CustomEvent('hed:cap-rates-updated')); return Boolean(await capStore.getData()); },
       announce: ['caprates'],

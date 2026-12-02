@@ -37,7 +37,7 @@ import {
 } from './johnson-data.js';
 import * as johnsonStore from './johnson-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
-import { createFolderPanel } from './folder-panel.js';
+import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 
 const PREF_KEY = 'johnson.v1';
 
@@ -110,11 +110,8 @@ export async function initJohnson() {
   };
   ui.panel = createFolderPanel({
     prefix: 'jr', store, what: 'Johnson Report data', folder: 'JohnsonReport',
-    describe: (m) => {
-      const span = m.first && m.last ? `${m.first} to ${m.last}` : '';
-      const when = m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : '';
-      return `${m.editions} edition${m.editions === 1 ? '' : 's'} loaded (${span}), read ${when}`;
-    },
+    headline: (m) => [`${pf.count(m.editions)} edition${m.editions === 1 ? '' : 's'}`, pf.span(m.first, m.last)].filter(Boolean).join(' · '),
+    facts: (m) => [['Editions', pf.count(m.editions)], ['Covers', pf.span(m.first, m.last)]],
     reload: loadFromStore,
   });
   wireControls();

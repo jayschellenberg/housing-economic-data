@@ -26,7 +26,7 @@ import {
   mOrd, mLabel, reportMonth, indexObs, centreSource, valueAt, toCardInput, monthRanges, cityList, reportedMonths,
 } from './rentalsca-data.js';
 import * as store from './rentalsca-store.js';
-import { createFolderPanel } from './folder-panel.js';
+import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
 
 const PREF_KEY = 'rentalsca.v1';
@@ -85,11 +85,11 @@ export async function initRentalsCa() {
   // Data folder section: choose / reload / disconnect / hide, shared by every Local Data tab.
   ui.panel = createFolderPanel({
     prefix: 'rc', store, what: 'Rentals.ca data', folder: 'RentalData',
-    describe: (s) => {
-      const when = s.imported_at ? new Date(s.imported_at).toLocaleString('en-CA') : '';
-      const span = s.first && s.last ? `${mLabel(s.first)} to ${mLabel(s.last)}` : '';
-      return `${s.reports} reports (data ${span}), read ${when}`;
-    },
+    headline: (s) => [`${pf.count(s.reports)} reports`, s.first && s.last ? pf.span(mLabel(s.first), mLabel(s.last)) : ''].filter(Boolean).join(' · '),
+    facts: (s) => [
+      ['Reports', pf.count(s.reports)],
+      ['Data covers', s.first && s.last ? pf.span(mLabel(s.first), mLabel(s.last)) : ''],
+    ],
     reload: loadFromStore,
     // other tabs on this store redraw (Cap vs Interest, Rent Comparison, Newmark)
     announce: ['rentalsca'],

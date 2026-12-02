@@ -29,7 +29,7 @@ import {
 } from './apartment-comps-data.js';
 import * as store from './apartment-comps-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
-import { createFolderPanel } from './folder-panel.js';
+import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 
 const PREF_KEY = 'aptcomps.v1';
 const MISSING = '**';
@@ -73,11 +73,12 @@ export async function initApartmentComps() {
   }
   ui.panel = createFolderPanel({
     prefix: 'ac', store, what: 'apartment comparables data', folder: 'ApartmentComps',
-    describe: (m) => {
-      const built = m.built_at ? new Date(m.built_at).toLocaleString('en-CA') : 'unknown';
-      const docs = m.documents != null ? `, ${m.documents} documents (${m.checked || 0} checked)` : '';
-      return `${fInt(m.db)} database rows${docs}; built ${built}`;
-    },
+    headline: (m) => [`${fInt(m.db)} database rows`, m.built_at ? `built ${pf.day(m.built_at)}` : ''].filter(Boolean).join(' · '),
+    facts: (m) => [
+      ['Database rows', fInt(m.db)],
+      ['Documents', m.documents != null ? `${pf.count(m.documents)} (${pf.count(m.checked || 0)} checked)` : ''],
+      ['Built', m.built_at ? pf.when(m.built_at) : 'unknown'],
+    ],
     reload: loadFromStore,
   });
   wireFilters();

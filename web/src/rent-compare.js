@@ -83,11 +83,15 @@ export async function initRentCompare({ loadShard }) {
   // over both stores at once.
   ui.panel = createFolderPanel({
     prefix: 'rx', store: bothStores, what: 'Rentals.ca or Yardi data', folder: 'RentalData',
-    describe: () => {
+    headline: () => {
       const have = [ui.rc ? 'Rentals.ca' : null, ui.yd ? 'Yardi' : null].filter(Boolean);
-      const missing = [ui.rc ? null : 'Rentals.ca', ui.yd ? null : 'Yardi'].filter(Boolean);
-      return `Loaded: ${have.join(' and ')}${missing.length ? ` (missing: ${missing.join(' and ')})` : ''}; CMHC comes with the site`;
+      return `${have.join(' + ')} + CMHC${have.length < 2 ? ` (${ui.rc ? 'Yardi' : 'Rentals.ca'} missing)` : ''}`;
     },
+    facts: () => [
+      ['Rentals.ca', ui.rc ? 'loaded' : 'missing'],
+      ['Yardi', ui.yd ? 'loaded' : 'missing'],
+      ['CMHC', 'comes with the site'],
+    ],
     reload: async () => { await loadFromStores(); return Boolean(ui.rc || ui.yd); },
     announce: ['yardi', 'rentalsca'],
   });
