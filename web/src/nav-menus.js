@@ -96,6 +96,78 @@ export function initNavMenus() {
   document.addEventListener('pointerdown', (e) => {
     for (const m of menus) if (!m.root.contains(e.target)) close(m);
   });
+  // Measure once the web font is in, or the widths are for the fallback face.
+  (document.fonts?.ready ?? Promise.resolve()).then(measureNameWidths);
+}
+
+/*
+ * Constant row height. A trigger shows the open tab's name in place of the
+ * group's ("Rental" → "Secondary Rental", CSS), so its width changes with the
+ * tab; before, as "Rental · Secondary Rental", that pushed Agriculture onto a
+ * second row at 1280px and the bar changed height as you changed tabs. Only one menu in a
+ * bar shows a name at a time, so each bar ends in an invisible spacer sized to
+ * (widest name any of its menus can show) − (the name showing now): the row's
+ * total width, and so its wrapping, is the same whichever tab is open. Long
+ * names are capped by the label's CSS max-width (ellipsis).
+ */
+const GROWTH = new WeakMap();   // menu → Map(tab name → px the name adds)
+const SPACERS = new Map();      // bar → { el, widest }
+
+function measureNameWidths() {
+  const bars = new Set(menus.map((m) => m.bar).filter(Boolean));
+  for (const bar of bars) {
+    // A hidden bar (Local Data while Housing shows) is unhidden only for this
+    // synchronous measurement; nothing paints in between.
+    const wasHidden = bar.hidden;
+    if (wasHidden) bar.hidden = false;
+    let widest = 0;
+    for (const m of menus.filter((x) => x.bar === bar && x.current)) {
+      const kept = m.current.textContent;
+      const wasActive = m.root.classList.contains('cmhc-menu-active');
+      const widthWith = (name) => {
+        m.current.textContent = name;
+        m.root.classList.toggle('cmhc-menu-active', Boolean(name));
+        return m.trigger.getBoundingClientRect().width;
+      };
+      const base = widthWith('');
+      const growth = new Map();
+      for (const name of visibleItems(m).map((b) => b.textContent.trim())) {
+        const g = Math.ceil(widthWith(name) - base);
+        growth.set(name, g);
+        widest = Math.max(widest, g);
+      }
+      GROWTH.set(m, growth);
+      m.current.textContent = kept;
+      m.root.classList.toggle('cmhc-menu-active', wasActive);
+    }
+    if (wasHidden) bar.hidden = true;
+    let entry = SPACERS.get(bar);
+    if (!entry) {
+      // Styled as a tab around a hidden space, so a row it wraps onto is as
+      // tall as any other (its height comes from CSS, never from the row).
+      const el = document.createElement('span');
+      el.className = 'cmhc-tab cmhc-menubar-spacer';
+      el.textContent = ' ';
+      el.setAttribute('aria-hidden', 'true');
+      bar.appendChild(el);
+      entry = { el };
+      SPACERS.set(bar, entry);
+    }
+    entry.widest = widest;
+  }
+  sizeSpacers();
+}
+
+function sizeSpacers() {
+  for (const [bar, { el, widest }] of SPACERS) {
+    const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
+    const active = menus.find((m) => m.bar === bar && m.root.classList.contains('cmhc-menu-active'));
+    const showing = active ? (GROWTH.get(active)?.get(active.current.textContent) ?? 0) : 0;
+    // The spacer's own flex gap counts too; at zero it is removed from the row.
+    const w = widest - showing - gap;
+    el.hidden = w <= 0;
+    el.style.width = `${Math.max(0, w)}px`;
+  }
 }
 
 /** Mark the menu holding `tab` as current and show the tab's name on it. */
@@ -103,6 +175,15 @@ export function syncNavMenus(tab) {
   for (const m of menus) {
     const item = m.panel.querySelector(`.cmhc-menu-item[data-tab="${tab}"]`);
     m.root.classList.toggle('cmhc-menu-active', Boolean(item));
-    if (m.current) m.current.textContent = item ? item.textContent.trim() : '';
+    if (m.current) {
+      m.current.textContent = item ? item.textContent.trim() : '';
+      m.current.title = m.current.textContent;   // full name when the label is cut short
+    }
+    // The trigger shows only the open tab's name, so its accessible name
+    // carries the group too: "Rental, Secondary Rental".
+    const group = m.root.querySelector('.cmhc-menu-label')?.textContent.trim() || '';
+    if (item) m.trigger.setAttribute('aria-label', `${group}, ${item.textContent.trim()}`);
+    else m.trigger.removeAttribute('aria-label');
   }
+  sizeSpacers();
 }

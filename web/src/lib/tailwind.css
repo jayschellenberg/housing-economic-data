@@ -73,6 +73,17 @@
   z-index: 20;
 }
 .cmhc-menubar[hidden] { display: none; }
+/* Invisible end-of-row reserve (nav-menus.js) that keeps the bar's height
+   the same whichever tab is open. */
+.cmhc-menubar-spacer {
+  flex: none;
+  visibility: hidden;
+  pointer-events: none;
+  padding-left: 0;
+  padding-right: 0;
+  overflow: hidden;
+}
+.cmhc-menubar-spacer[hidden] { display: none; }
 
 .cmhc-menu { position: relative; }
 
@@ -116,8 +127,21 @@
 .cmhc-menu-current {
   font-weight: 500;
   color: var(--color-neutral-700);
+  /* Long tab names ("Apartment Income & Expenses") end in an ellipsis, so the
+     width nav-menus.js reserves for each trigger stays modest. */
+  display: inline-block;
+  max-width: 11em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }
-.cmhc-menu-current::before { content: "· "; color: var(--color-neutral-400); }
+/* While one of its tabs is open, the trigger shows that tab's name in place of
+   the group name ("Secondary Rental ▾", not "Rental · Secondary Rental"): the
+   shorter label keeps the bar on one row at 1280px. The group name stays in
+   the trigger's aria-label ("Rental, Secondary Rental"; nav-menus.js). */
+.cmhc-menu-active .cmhc-menu-label { display: none; }
+.cmhc-menu-active .cmhc-menu-current { font-weight: 600; color: inherit; }
 
 .cmhc-menu-panel {
   position: absolute;

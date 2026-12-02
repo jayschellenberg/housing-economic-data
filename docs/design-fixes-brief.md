@@ -98,6 +98,8 @@ Status of each item is kept at the bottom of this file.
 | 4a X-axis label collisions | 1 | done | web/src/chart.js, web/src/plot-theme.js, web/src/indicator-chart.js, tests |
 | 4b Equal card heights | 1 | no change needed: cards in a row already stretch to equal height; plots start lower under a wrapped title (left as is) | |
 | 4c Larger Download PNG buttons | 1 | done (whole chart-actions row, 11px → 13px, 32px min height) | web/src/lib/tailwind.css, web/src/lib/subapp-house.css |
-| Dev proxy for /gh-data | 1 | added so CMHC shards load under npm run dev | web/vite.config.js |
-| 5-7 Header, tabs, a11y | 2 | not started | |
+| Dev proxy for /gh-data | 1 | merged in PR #319; added so CMHC shards load under npm run dev | web/vite.config.js |
+| 5 Narrow / zoomed header | 2 | done. Header was never pinned (static), so nothing to unpin. Taglines hide below 768px; Company field already wraps under the links. Checked at 640px (≈200% zoom) and 375px. Tab bar still wraps to 3 rows at 640 and 5 at 375 (left: fixing it is a redesign). | web/index.html |
+| 6 Tab row height | 2 | done. Measured: at 1250-1280 opening a menu tab ("Rental · Rental Charts", the landing tab) pushed Agriculture to row 2. Now an open menu shows only the tab's name ("Secondary Rental ▾", long names ellipsed at 11em) and an invisible end-of-row spacer keeps total width constant. Same height on every tab at every width tested: Housing bar 1 row from 1280px, Local Data from 1600px. | web/src/nav-menus.js, web/src/lib/tailwind.css, web/test/nav-menus.test.js |
+| 7 Names / focus order | 2 | done. No "·" name found, and the separator is gone anyway; open-menu triggers carry aria-label "Rental, Rental Charts". Focus order already matched the layout (links, Company field, tabs; no positive tabindex): no reorder. Focus rings untouched. | web/src/nav-menus.js |
 | 8-10 Chart visuals, contrast | 3 | not started | |
