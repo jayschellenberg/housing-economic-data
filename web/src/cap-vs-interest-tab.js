@@ -11,6 +11,9 @@
  */
 
 import { buildCapVsInterest, rerenderCapVsInterest, RATE_SHARDS } from './cap-vs-interest.js';
+import * as capStore from './cap-rates-store.js';
+import { createFolderPanel } from './folder-panel.js';
+import { onSourcesUpdated } from './market-data-channel.js';
 
 
 // Same default window as Market Indicators: five years back from "to"
@@ -53,6 +56,21 @@ export async function initCapVsInterestTab() {
   if ($from) $from.value = state.monthFrom;
 
   buildCapVsInterest(shards, state, { container: '#cvi-grid', controls: '#cvi-controls' });
+
+  // The cap-rate overlays read the Cap Rates tab's store; this is the same
+  // Data folder section as every Local Data tab (folder-panel.js), on that store.
+  if (capStore.storeAvailable()) {
+    const panel = createFolderPanel({
+      prefix: 'cvi', store: capStore, what: 'cap-rate data', folder: 'CapRates',
+      describe: (m) => `${m.quarters} quarters (${m.first} to ${m.last}), ${m.rows} rows, read ${m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : ''}`,
+      // cap-vs-interest.js redraws its overlays on this event.
+      reload: async () => { window.dispatchEvent(new CustomEvent('hed:cap-rates-updated')); return Boolean(await capStore.getData()); },
+      announce: ['caprates'],
+    });
+    await panel.refresh();
+    onSourcesUpdated(['caprates'], () => panel.refresh());
+    await panel.autoRefresh();
+  }
 
   $from?.addEventListener('change', () => {
     if ($from.value) { state.monthFrom = $from.value; state.monthFromLocked = true; }

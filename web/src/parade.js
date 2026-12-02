@@ -20,12 +20,9 @@ import { downloadCardPng } from './png-export.js';
 import { getFirm } from './firm.js';
 import { escapeHtml } from './escape.js';
 import { getPref, setPref } from './prefs.js';
-import {
-  fsAccessSupported, storeAvailable, directoryPermission,
-  pickDirectory, getSavedDirectory,
-  importFromDirectory, importFromFileList, checkForUpdates, getData, getManifest, clearParade,
-} from './parade-store.js';
+import * as store from './parade-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { createFolderPanel } from './folder-panel.js';
 
 const PREF_KEY = 'parade.v1';
 
@@ -87,136 +84,41 @@ export async function initParade() {
     $realNote: document.getElementById('po-real-note'),
     $from:     document.getElementById('po-year-from'),
     $to:       document.getElementById('po-year-to'),
-    $status:   document.getElementById('po-folder-status'),
-    $folderError: document.getElementById('po-folder-error'),
-    $pick:     document.getElementById('po-pick-folder'),
-    $pickFallback: document.getElementById('po-pick-fallback'),
-    $rescan:   document.getElementById('po-rescan'),
-    $clear:    document.getElementById('po-clear'),
-    $folderToggle: document.getElementById('po-folder-toggle'),
-    $folderBody: document.getElementById('po-folder-body'),
     $empty:    document.getElementById('po-empty'),
     data:      null,       // parade_of_homes.json from the store
     datasets:  new Map(),  // "scope_basis" → { priceTrends, sizeTrends, ... }
     prefs:     loadPrefs(),
   };
-  if (!storeAvailable()) {
-    showFolderError('This browser cannot store the Parade of Homes data locally (IndexedDB is unavailable).');
+  if (!store.storeAvailable()) {
+    const $folderError = document.getElementById('po-folder-error');
+    if ($folderError) {
+      $folderError.textContent = 'This browser cannot store the Parade of Homes data locally (IndexedDB is unavailable).';
+      $folderError.hidden = false;
+    }
     return;
   }
-  wireFolder();
+  ui.panel = createFolderPanel({
+    prefix: 'po', store, what: 'Parade of Homes data', folder: 'ParadeOfHomes',
+    describe: (m) => {
+      const when = m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : '';
+      return `Parade listings through ${m.latestIssue || 'the latest issue'}, read ${when}`;
+    },
+    reload: loadFromStore,
+  });
   wireSidebar();
-  await loadFromStore();
+  await ui.panel.refresh();
   // Refill when the Local Data strip loads this tab from AppMarketData.
-  onSourcesUpdated(['parade'], async () => { await loadFromStore(); await maybeAutoRefresh(); });
-  await maybeAutoRefresh();
+  onSourcesUpdated(['parade'], () => ui.panel.refresh());
+  await ui.panel.autoRefresh();
 }
 
 // --- Folder ------------------------------------------------------------------
 
-function showFolderError(msg) {
-  ui.$folderError.textContent = msg || '';
-  ui.$folderError.hidden = !msg;
-}
-function setStatus(text) { ui.$status.textContent = text; }
-
-function wireFolder() {
-  const { $pick, $pickFallback, $rescan, $clear } = ui;
-  if (fsAccessSupported()) {
-    $pick.hidden = false; $pickFallback.hidden = true;
-    $pick.addEventListener('click', async () => {
-      showFolderError('');
-      try { await runImport(await pickDirectory(), { force: true }); }
-      catch (err) { if (err?.name !== 'AbortError') showFolderError(err?.message || String(err)); }
-    });
-    $rescan.addEventListener('click', async () => {
-      showFolderError('');
-      const handle = await getSavedDirectory();
-      if (!handle) { showFolderError('No folder is saved yet — choose the ParadeOfHomes folder first.'); return; }
-      if ((await directoryPermission(handle, { request: true })) !== 'granted') { showFolderError('Access to the saved folder was not granted.'); return; }
-      try { await runImport(handle, { force: true }); } catch (err) { showFolderError(err?.message || String(err)); }
-    });
-  } else {
-    $pick.hidden = true; $pickFallback.hidden = false; $rescan.hidden = true;
-    $pickFallback.addEventListener('change', async () => {
-      showFolderError('');
-      try {
-        setStatus('Reading…');
-        const summary = await importFromFileList($pickFallback.files);
-        await loadFromStore();
-        setStatus(summaryText(summary));
-      } catch (err) { showFolderError(err?.message || String(err)); }
-      finally { $pickFallback.value = ''; }
-    });
-  }
-  $clear.addEventListener('click', async () => {
-    await clearParade();
-    await loadFromStore();
-  });
-  ui.$folderToggle.addEventListener('click', () => {
-    ui.prefs = savePrefs({ folderCollapsed: !ui.prefs.folderCollapsed });
-    renderFolderBody();
-  });
-}
-
-async function runImport(handle, { force = false } = {}) {
-  setStatus('Reading folder…');
-  const summary = await importFromDirectory(handle, { force });
-  await loadFromStore();
-  setStatus(summaryText(summary));
-}
-
-function summaryText(s) {
-  if (!s) return noDataText();
-  const when = s.imported_at ? new Date(s.imported_at).toLocaleString('en-CA') : '';
-  return `Parade listings through ${s.latestIssue || 'the latest issue'}, read ${when}; ` +
-    (s.no_handle ? 'held in this browser only. Re-pick the folder to load an update.'
-                 : 'held in this browser only. The folder is re-checked each visit.');
-}
-function noDataText() {
-  return 'No Parade of Homes data is published with this site. Choose the firm\'s ParadeOfHomes folder ' +
-    '(published by the Parade-Of-Homes pipeline). The data stays in this browser — it is not uploaded.';
-}
-
 async function loadFromStore() {
-  ui.data = (await getData()) || null;
+  ui.data = (await store.getData()) || null;
   ui.datasets = new Map();
-  ui.$clear.hidden = !ui.data;
-  setStatus(ui.data ? summaryText(await getManifest()) : noDataText());
-  renderFolderBody();
   render();
-}
-
-async function maybeAutoRefresh() {
-  if (!fsAccessSupported()) return;
-  const handle = await getSavedDirectory();
-  if (!handle) return;
-  const perm = await directoryPermission(handle);
-  if (perm === 'granted') {
-    const upd = await checkForUpdates(handle);
-    if (upd?.changed) { try { await runImport(handle); } catch (err) { showFolderError(err?.message || String(err)); } }
-    return;
-  }
-  if (perm === 'prompt') {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'text-xs underline text-accent-600 ml-1';
-    btn.textContent = ui.data ? 'Check the saved folder for an update' : 'Re-open the saved folder';
-    btn.addEventListener('click', async () => {
-      btn.remove();
-      if ((await directoryPermission(handle, { request: true })) !== 'granted') { showFolderError('Access to the saved folder was not granted.'); return; }
-      try { await runImport(handle); } catch (err) { showFolderError(err?.message || String(err)); }
-    });
-    ui.$status.appendChild(btn);
-  }
-}
-
-function renderFolderBody() {
-  const collapsed = !!ui.data && !!ui.prefs.folderCollapsed;
-  ui.$folderBody.hidden = collapsed;
-  ui.$folderToggle.hidden = !ui.data;
-  ui.$folderToggle.textContent = collapsed ? 'Show' : 'Hide';
-  ui.$folderToggle.setAttribute('aria-expanded', String(!collapsed));
+  return !!ui.data;
 }
 
 function scopeKey() {

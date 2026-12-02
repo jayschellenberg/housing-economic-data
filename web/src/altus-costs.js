@@ -17,7 +17,8 @@ import { themed, gridMarks, frameMark, PALETTE, plotFitted, yearTipMarks } from 
 import { downloadCard } from './chart.js';
 import { escapeHtml } from './escape.js';
 import { getPref, setPref } from './prefs.js';
-import { getData, storeAvailable } from './altus-store.js';
+import * as store from './altus-store.js';
+import { createFolderPanel } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
 
 const PREF_KEY = 'altusCosts.v1';
@@ -83,7 +84,7 @@ export async function initAltusCosts() {
   if (!$main) return;
   ui = {
     $main,
-    $error:   document.getElementById('alt-error'),
+    $empty:   document.getElementById('alt-empty'),
     $section: document.getElementById('alt-section'),
     $cities:  document.getElementById('alt-cities'),
     $from:    document.getElementById('alt-year-from'),
@@ -92,36 +93,37 @@ export async function initAltusCosts() {
     prefs: loadPrefs(),
   };
 
-  if (!storeAvailable()) {
-    showMessage('This browser cannot store the Altus data locally (IndexedDB is unavailable).');
+  if (!store.storeAvailable()) {
+    ui.$empty.textContent = 'This browser cannot store the Altus data locally (IndexedDB is unavailable).';
     return;
   }
+  // The same Data folder section as every Local Data tab (folder-panel.js).
+  const panel = createFolderPanel({
+    prefix: 'alt', store, what: 'Altus cost data', folder: 'AltusCostGuide',
+    describe: (m) => `${m.rows} cost rows, ${m.cities} centres, ${m.first} to ${m.last}, read ${m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : ''}`,
+    reload: loadFromStore,
+  });
+  await panel.refresh();
   // Refill when the Local Data strip loads this tab from AppMarketData.
-  onSourcesUpdated(['altus'], () => loadFromStore());
-  await loadFromStore();
+  onSourcesUpdated(['altus'], () => panel.refresh());
+  await panel.autoRefresh();
 }
 
 // The guide is Altus Group copyright and is not shipped with the site: it
 // loads from the AppMarketData AltusCostGuide folder (altus-store.js).
 let wired = false;
 async function loadFromStore() {
-  const data = await getData().catch(() => null);
+  const data = await store.getData().catch(() => null);
+  ui.$empty.hidden = !!data;
   if (!data) {
-    showMessage('No Altus cost data loaded. Connect your AppMarketData folder in the Local Data strip above '
-      + '(the AltusCostGuide folder, published by scripts/altus_cost_guide.py). The Altus Group Canadian '
-      + 'Cost Guide is copyright Altus Group and is not published on this site.');
+    ui.data = null;
     ui.$main.replaceChildren();
-    return;
+    return false;
   }
-  showMessage('');
   ui.data = data;
   if (!wired) { wireSidebar(); wired = true; }
   render();
-}
-
-function showMessage(text) {
-  ui.$error.textContent = text;
-  ui.$error.hidden = !text;
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -204,6 +206,7 @@ function getSelectedSection() {
 // ---------------------------------------------------------------------------
 
 function render() {
+  if (!ui.data) return;   // disconnected: the sidebar stays, nothing to draw
   const section = getSelectedSection();
   const cities = getSelectedCities();
   const from = Number(ui.$from.value);

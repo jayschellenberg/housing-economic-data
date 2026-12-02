@@ -2126,6 +2126,30 @@
     <div id="tab-panel-discount" class="grid md:grid-cols-[320px_1fr] min-h-[calc(100vh-110px)]" role="tabpanel" aria-labelledby="tab-btn-discount" hidden>
       <aside class="bg-white border-r border-neutral-200 p-4 space-y-4 overflow-y-auto" aria-label="Market Discount Rates filters">
         <section>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Data folder</h2>
+            <button id="dr-folder-toggle" type="button" class="text-xs underline text-neutral-600" aria-controls="dr-folder-body" aria-expanded="true" hidden>Hide</button>
+          </div>
+          <p id="dr-folder-status" class="text-xs text-neutral-600 mb-2"></p>
+          <p id="dr-folder-error" class="text-xs text-red-700 mb-2" hidden></p>
+          <div id="dr-folder-body">
+          <div class="space-y-2">
+            <button id="dr-pick-folder" type="button"
+              class="w-full text-sm bg-accent-500 hover:bg-accent-600 text-white rounded px-3 py-1.5">
+              Choose folder
+            </button>
+            <input id="dr-pick-fallback" type="file" webkitdirectory multiple hidden
+              class="block w-full text-xs file:mr-2 file:rounded file:border file:border-neutral-300 file:bg-white file:px-2 file:py-1 file:text-xs" />
+            <div class="flex gap-3 text-xs">
+              <button id="dr-rescan" type="button" class="underline text-neutral-600">Reload folder</button>
+              <button id="dr-clear" type="button" class="underline text-neutral-600" hidden>Disconnect</button>
+            </div>
+          </div>
+          <p class="text-xs text-neutral-500 mt-2">Optional: the equity and bond return lines. Pick the firm's shared <code>AppMarketData</code> folder or its <code>MarketReturns</code> subfolder. The survey data comes with the site. Read locally, never uploaded.</p>
+          </div>
+        </section>
+
+        <section>
           <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2">Years</h2>
           <div class="flex items-center gap-2 text-sm">
             <select id="dr-year-from" class="border border-neutral-300 rounded px-2 py-1 text-sm" aria-label="From year"></select>
@@ -2196,6 +2220,30 @@
     <div id="tab-panel-altus" class="grid md:grid-cols-[320px_1fr] min-h-[calc(100vh-110px)]" role="tabpanel" aria-labelledby="tab-btn-altus" hidden>
       <aside class="bg-white border-r border-neutral-200 p-4 space-y-4 overflow-y-auto" aria-label="Altus Cost Guide filters">
         <section>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Data folder</h2>
+            <button id="alt-folder-toggle" type="button" class="text-xs underline text-neutral-600" aria-controls="alt-folder-body" aria-expanded="true" hidden>Hide</button>
+          </div>
+          <p id="alt-folder-status" class="text-xs text-neutral-600 mb-2"></p>
+          <p id="alt-folder-error" class="text-xs text-red-700 mb-2" hidden></p>
+          <div id="alt-folder-body">
+          <div class="space-y-2">
+            <button id="alt-pick-folder" type="button"
+              class="w-full text-sm bg-accent-500 hover:bg-accent-600 text-white rounded px-3 py-1.5">
+              Choose folder
+            </button>
+            <input id="alt-pick-fallback" type="file" webkitdirectory multiple hidden
+              class="block w-full text-xs file:mr-2 file:rounded file:border file:border-neutral-300 file:bg-white file:px-2 file:py-1 file:text-xs" />
+            <div class="flex gap-3 text-xs">
+              <button id="alt-rescan" type="button" class="underline text-neutral-600">Reload folder</button>
+              <button id="alt-clear" type="button" class="underline text-neutral-600" hidden>Disconnect</button>
+            </div>
+          </div>
+          <p class="text-xs text-neutral-500 mt-2">Pick the firm's shared <code>AppMarketData</code> folder or its <code>AltusCostGuide</code> subfolder. Read locally, never uploaded.</p>
+          </div>
+        </section>
+
+        <section>
           <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2">Section</h2>
           <div id="alt-section" class="grid gap-1 text-sm" role="radiogroup" aria-label="Altus section"></div>
           <p class="text-xs text-neutral-500 mt-1">Private &amp; Public sector costs are per square foot. Infrastructure is a mix (per metre, per acre, per lane-km, per km, per unit).</p>
@@ -2221,7 +2269,11 @@
       </aside>
 
       <main class="p-4 space-y-4 overflow-x-hidden">
-        <p id="alt-error" class="text-sm text-red-700" hidden></p>
+        <p id="alt-empty" class="text-sm text-neutral-600 max-w-2xl">
+          No Altus cost data is loaded. This site publishes none of it: choose the firm's shared <code>AppMarketData</code>
+          folder or its <code>AltusCostGuide</code> subfolder (published by <code>scripts/altus_cost_guide.py</code>). The Altus Group
+          Canadian Cost Guide is copyright Altus Group; the charts render from that folder in this browser only.
+        </p>
         <section id="alt-output" class="space-y-4"></section>
         <footer class="text-xs text-neutral-500 pt-4 border-t border-neutral-200">
           Source: Altus Group Canadian Cost Guide, 2018–2026 editions (published annually). Figures are the as-published low–high construction cost ranges; the midpoint is a simple average of the two. Building-type labels are preserved verbatim per year — Altus rewords a few between editions.
@@ -2322,9 +2374,13 @@
     <div id="tab-panel-rentcompare" class="grid md:grid-cols-[320px_1fr] min-h-[calc(100vh-110px)]" role="tabpanel" aria-labelledby="tab-btn-rentcompare" hidden>
       <aside class="bg-white border-r border-neutral-200 p-4 space-y-4 overflow-y-auto" aria-label="Rent Comparison filters">
         <section>
-          <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2">Data folder</h2>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Data folder</h2>
+            <button id="rx-folder-toggle" type="button" class="text-xs underline text-neutral-600" aria-controls="rx-folder-body" aria-expanded="true" hidden>Hide</button>
+          </div>
           <p id="rx-folder-status" class="text-xs text-neutral-600 mb-2"></p>
           <p id="rx-folder-error" class="text-xs text-red-700 mb-2" hidden></p>
+          <div id="rx-folder-body">
           <div class="space-y-2">
             <button id="rx-pick-folder" type="button"
               class="w-full text-sm bg-accent-500 hover:bg-accent-600 text-white rounded px-3 py-1.5">
@@ -2334,9 +2390,11 @@
               class="block w-full text-xs file:mr-2 file:rounded file:border file:border-neutral-300 file:bg-white file:px-2 file:py-1 file:text-xs" />
             <div class="flex gap-3 text-xs">
               <button id="rx-rescan" type="button" class="underline text-neutral-600">Reload folder</button>
+              <button id="rx-clear" type="button" class="underline text-neutral-600" hidden>Disconnect</button>
             </div>
           </div>
-          <p class="text-xs text-neutral-500 mt-2">The <code>RentalData</code> folder (or <code>AppMarketData</code>) holds both the Rentals.ca and Yardi files; loading it here also loads those two tabs. Read locally, never uploaded.</p>
+          <p class="text-xs text-neutral-500 mt-2">Pick the firm's shared <code>AppMarketData</code> folder or its <code>RentalData</code> subfolder. It holds both the Rentals.ca and Yardi files; loading (or disconnecting) it here does the same on those two tabs. Read locally, never uploaded.</p>
+          </div>
         </section>
 
         <section>
@@ -2676,6 +2734,30 @@
          ============================================================ -->
     <div id="tab-panel-capvsint" class="grid md:grid-cols-[320px_1fr] min-h-[calc(100vh-110px)]" role="tabpanel" aria-labelledby="tab-btn-capvsint" hidden>
       <aside class="bg-white border-r border-neutral-200 p-4 space-y-4 overflow-y-auto" aria-label="Cap Rates vs Interest filters">
+        <section>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Data folder</h2>
+            <button id="cvi-folder-toggle" type="button" class="text-xs underline text-neutral-600" aria-controls="cvi-folder-body" aria-expanded="true" hidden>Hide</button>
+          </div>
+          <p id="cvi-folder-status" class="text-xs text-neutral-600 mb-2"></p>
+          <p id="cvi-folder-error" class="text-xs text-red-700 mb-2" hidden></p>
+          <div id="cvi-folder-body">
+          <div class="space-y-2">
+            <button id="cvi-pick-folder" type="button"
+              class="w-full text-sm bg-accent-500 hover:bg-accent-600 text-white rounded px-3 py-1.5">
+              Choose folder
+            </button>
+            <input id="cvi-pick-fallback" type="file" webkitdirectory multiple hidden
+              class="block w-full text-xs file:mr-2 file:rounded file:border file:border-neutral-300 file:bg-white file:px-2 file:py-1 file:text-xs" />
+            <div class="flex gap-3 text-xs">
+              <button id="cvi-rescan" type="button" class="underline text-neutral-600">Reload folder</button>
+              <button id="cvi-clear" type="button" class="underline text-neutral-600" hidden>Disconnect</button>
+            </div>
+          </div>
+          <p class="text-xs text-neutral-500 mt-2">The cap-rate overlays. Pick the firm's shared <code>AppMarketData</code> folder or its <code>CapRates</code> subfolder (the Cap Rates tab reads the same folder). The Bank of Canada rates come with the site. Read locally, never uploaded.</p>
+          </div>
+        </section>
+
         <section>
           <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2">Date range</h2>
           <div class="flex items-center gap-2 text-sm">

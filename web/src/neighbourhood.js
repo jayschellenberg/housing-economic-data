@@ -15,12 +15,11 @@
 import { escapeHtml } from './escape.js';
 import { getPref, setPref } from './prefs.js';
 import { sectionsOf, applyEdit, editStatus, editRecord, plainText, oneParagraph, wordBlocks, areaGroups } from './neighbourhood-data.js';
-import {
-  storeAvailable, fsAccessSupported, pickDirectory, getSavedDirectory, directoryPermission,
-  importFromDirectory, importFromFileList, checkForUpdates, getData, getEdits, getManifest,
-  clearNeighbourhood, saveEdit, removeEdit,
-} from './neighbourhood-store.js';
+import * as nbStore from './neighbourhood-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { createFolderPanel } from './folder-panel.js';
+
+const { getData, getEdits, saveEdit, removeEdit } = nbStore;
 
 const PREF_KEY = 'neighbourhood.v1';
 const OVERVIEW = '';
@@ -42,14 +41,7 @@ export async function initNeighbourhood() {
   const $main = document.getElementById('nb-content');
   if (!$status || !$main) return;
   ui = {
-    $status, $main,
-    $error: document.getElementById('nb-folder-error'),
-    $pick: document.getElementById('nb-pick-folder'),
-    $pickFallback: document.getElementById('nb-pick-fallback'),
-    $rescan: document.getElementById('nb-rescan'),
-    $clear: document.getElementById('nb-clear'),
-    $folderToggle: document.getElementById('nb-folder-toggle'),
-    $folderBody: document.getElementById('nb-folder-body'),
+    $main,
     $area: document.getElementById('nb-area'),
     $item: document.getElementById('nb-item'),
     $initials: document.getElementById('nb-initials'),
@@ -58,64 +50,37 @@ export async function initNeighbourhood() {
     edits: {},
     prefs: loadPrefs(),
   };
-  if (!storeAvailable()) {
-    showError('This browser cannot store the neighbourhood data locally (IndexedDB is unavailable).');
+  if (!nbStore.storeAvailable()) {
+    const $error = document.getElementById('nb-folder-error');
+    if ($error) {
+      $error.textContent = 'This browser cannot store the neighbourhood data locally (IndexedDB is unavailable).';
+      $error.hidden = false;
+    }
     return;
   }
+  // Edits change more often than the main file, so every visit with access
+  // re-reads the folder: report it as changed and let the import skip what is not.
+  const store = { ...nbStore, checkForUpdates: async () => ({ changed: true }) };
+  ui.panel = createFolderPanel({
+    prefix: 'nb', store, what: 'neighbourhood data', folder: 'Neighbourhood',
+    describe: (m) => {
+      const when = m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : '';
+      return `${m.areas} areas, ${m.items} neighbourhoods and communities, ${m.edits} saved edits, read ${when}`
+        + (m.no_handle ? ' (saving edits needs Chrome or Edge)' : '');
+    },
+    reload: loadFromStore,
+  });
   wireControls();
-  await loadFromStore();
-  onSourcesUpdated(['neighbourhood'], async () => { await loadFromStore(); await maybeAutoRefresh(); });
-  await maybeAutoRefresh();
+  await ui.panel.refresh();
+  onSourcesUpdated(['neighbourhood'], () => ui.panel.refresh());
+  await ui.panel.autoRefresh();
 }
 
-function showError(msg) {
-  ui.$error.textContent = msg || '';
-  ui.$error.hidden = !msg;
-}
-function setStatus(text) { ui.$status.textContent = text; }
+const showError = (msg) => ui.panel?.showError(msg);
 
-// --- Folder ------------------------------------------------------------------
+// --- Controls ----------------------------------------------------------------
 
 function wireControls() {
-  const { $pick, $pickFallback, $rescan, $clear } = ui;
-  if (fsAccessSupported()) {
-    $pick.hidden = false; $pickFallback.hidden = true;
-    $pick.addEventListener('click', async () => {
-      showError('');
-      try { await runImport(await pickDirectory(), { force: true }); }
-      catch (err) { if (err?.name !== 'AbortError') showError(err?.message || String(err)); }
-    });
-    $rescan.addEventListener('click', async () => {
-      showError('');
-      const handle = await getSavedDirectory();
-      if (!handle) { showError('No folder is saved yet — choose the Neighbourhood folder first.'); return; }
-      if ((await directoryPermission(handle, { request: true })) !== 'granted') { showError('Access to the saved folder was not granted.'); return; }
-      try { await runImport(handle, { force: true }); } catch (err) { showError(err?.message || String(err)); }
-    });
-  } else {
-    $pick.hidden = true; $pickFallback.hidden = false; $rescan.hidden = true;
-    $pickFallback.addEventListener('change', async () => {
-      showError('');
-      try {
-        setStatus('Reading…');
-        const summary = await importFromFileList($pickFallback.files);
-        await loadFromStore();
-        setStatus(summaryText(summary));
-      } catch (err) { showError(err?.message || String(err)); }
-      finally { $pickFallback.value = ''; }
-    });
-  }
-  $clear.addEventListener('click', async () => {
-    await clearNeighbourhood();
-    ui.data = null; ui.edits = {};
-    renderAll();
-    setStatus(noDataText());
-    $clear.hidden = true;
-  });
-  ui.$folderToggle.addEventListener('click', () => {
-    ui.prefs = savePrefs({ folderCollapsed: !ui.prefs.folderCollapsed });
-    renderFolderBody();
-  });
   ui.$area.addEventListener('change', () => {
     ui.prefs = savePrefs({ area: ui.$area.value, item: OVERVIEW });
     renderItemPicker(); renderContent();
@@ -128,57 +93,11 @@ function wireControls() {
   ui.$initials.addEventListener('change', () => { ui.prefs = savePrefs({ initials: ui.$initials.value.trim() }); });
 }
 
-async function runImport(handle, { force = false } = {}) {
-  setStatus('Reading folder…');
-  const summary = await importFromDirectory(handle, { force });
-  await loadFromStore();
-  setStatus(summaryText(summary));
-}
-
-function summaryText(s) {
-  if (!s) return noDataText();
-  const when = s.imported_at ? new Date(s.imported_at).toLocaleString('en-CA') : '';
-  return `${s.areas} areas, ${s.items} neighbourhoods and communities, ${s.edits} saved edits, read ${when.replace(/\.$/, '')}. ` +
-    (s.no_handle ? 'Held in this browser only; re-pick the folder to load an update. Saving edits needs Chrome or Edge.'
-                 : 'Held in this browser only; the folder is re-checked each visit.');
-}
-function noDataText() {
-  return 'No neighbourhood data is published with this site. Choose the shared Neighbourhood folder ' +
-    '(AppMarketData-Internal\\Neighbourhood). The data stays in this browser — it is not uploaded.';
-}
-
 async function loadFromStore() {
   ui.data = (await getData()) || null;
   ui.edits = await getEdits();
-  ui.$clear.hidden = !ui.data;
-  setStatus(ui.data ? summaryText(await getManifest()) : noDataText());
   renderAll();
-}
-
-async function maybeAutoRefresh() {
-  if (!fsAccessSupported()) return;
-  const handle = await getSavedDirectory();
-  if (!handle) return;
-  const perm = await directoryPermission(handle);
-  if (perm === 'granted') {
-    // Edits change more often than the main file: always re-read them.
-    const upd = await checkForUpdates(handle);
-    try { await runImport(handle, { force: false }); if (upd?.changed) renderAll(); }
-    catch (err) { showError(err?.message || String(err)); }
-    return;
-  }
-  if (perm === 'prompt') {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'text-xs underline text-accent-600 ml-1';
-    btn.textContent = ui.data ? 'Check the saved folder for updates and edits' : 'Re-open the saved folder';
-    btn.addEventListener('click', async () => {
-      btn.remove();
-      if ((await directoryPermission(handle, { request: true })) !== 'granted') { showError('Access to the saved folder was not granted.'); return; }
-      try { await runImport(handle); } catch (err) { showError(err?.message || String(err)); }
-    });
-    ui.$status.appendChild(btn);
-  }
+  return !!ui.data;
 }
 
 // --- Selection ---------------------------------------------------------------
@@ -189,19 +108,9 @@ const currentItem = () => currentArea()?.items.find(i => i.id === ui.$item.value
 const mark = (id) => (ui.edits[id] ? ' ✎' : '');
 
 function renderAll() {
-  renderFolderBody();
   renderAreaPicker();
   renderItemPicker();
   renderContent();
-}
-
-function renderFolderBody() {
-  const collapsible = !!ui.data;
-  const collapsed = collapsible && !!ui.prefs.folderCollapsed;
-  ui.$folderToggle.hidden = !collapsible;
-  ui.$folderToggle.textContent = collapsed ? 'Show' : 'Hide';
-  ui.$folderToggle.setAttribute('aria-expanded', String(!collapsed));
-  ui.$folderBody.hidden = collapsed;
 }
 
 function renderAreaPicker() {

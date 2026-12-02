@@ -19,7 +19,8 @@ import { themed, PALETTE, gridMarks, frameMark, plotWidth, plotHeight, fitPlotWi
 import { downloadCardPng, setExportRedraw, setExportCropHeight, EXPORT_W, EXPORT_H, EXPORT_DPI } from './png-export.js';
 import { escapeHtml } from './escape.js';
 import { getPref, setPref } from './prefs.js';
-import { loadMarketReturns } from './market-returns-store.js';
+import * as returnsStore from './market-returns-store.js';
+import { createFolderPanel } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
 
 const PREF_KEY = 'discountRates.v1';
@@ -34,7 +35,7 @@ const PERF_SOURCE_FULL = 'Yahoo Finance (XIC, ZFL adjusted close) & Statistics C
 const PERF_SOURCE_CPI = 'Statistics Canada (CPI)';
 export const RETURNS_ABSENT_NOTICE = 'The equity and bond lines (S&P/TSX and long Government of Canada bond total returns, '
   + 'from Yahoo Finance) are for internal use only and are not published on this site, so only inflation is compared here. '
-  + 'Staff: connect the AppMarketData folder in the Local Data strip (open any Local Data tab) to load them from AppMarketData-Internal.';
+  + 'Staff: choose the AppMarketData folder under Data folder in the sidebar (or in the Local Data strip) to load them from AppMarketData-Internal.';
 const perfSource = () => (ui?.marketLoaded ? PERF_SOURCE_FULL : PERF_SOURCE_CPI);
 
 /**
@@ -120,12 +121,23 @@ export async function initDiscountRates() {
   wireControls();
   renderYearPickers();
   render();
-  // Refill when the Local Data strip loads the MarketReturns folder.
-  onSourcesUpdated(['returns'], async () => { await applyReturns(); render(); });
+  // The optional equity / bond returns: the same Data folder section as
+  // every Local Data tab (folder-panel.js).
+  if (returnsStore.storeAvailable()) {
+    const panel = createFolderPanel({
+      prefix: 'dr', store: returnsStore, what: 'market-return data', folder: 'MarketReturns',
+      describe: (m) => `${m.series?.length || 0} return series${m.built ? `, built ${m.built}` : ''}, read ${m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : ''}`,
+      reload: async () => { await applyReturns(); render(); return Boolean(await returnsStore.getData()); },
+    });
+    await panel.refresh();
+    // Refill when the Local Data strip loads the MarketReturns folder.
+    onSourcesUpdated(['returns'], () => panel.refresh());
+    await panel.autoRefresh();
+  }
 }
 
 async function applyReturns() {
-  const returns = await loadMarketReturns();
+  const returns = await returnsStore.loadMarketReturns();
   ui.invest = mergeInvest(ui.publicInvest, returns);
   ui.marketLoaded = Boolean(ui.invest?.series?.some(s => s.frequency === 'daily'));
 }

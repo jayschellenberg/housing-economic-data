@@ -35,11 +35,9 @@ import {
   districtPicker, expandSelection,
   editionLabel, sortEditions, lineLabels,
 } from './johnson-data.js';
-import {
-  storeAvailable, fsAccessSupported, pickDirectory, getSavedDirectory, directoryPermission,
-  importFromDirectory, importFromFileList, checkForUpdates, getAllEditions, getManifest, clearJohnson,
-} from './johnson-store.js';
+import * as johnsonStore from './johnson-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { createFolderPanel } from './folder-panel.js';
 
 const PREF_KEY = 'johnson.v1';
 
@@ -66,13 +64,7 @@ export async function initJohnson() {
   if (!$status || !$grid) return;
 
   ui = {
-    $status,
     $grid,
-    $error: document.getElementById('jr-folder-error'),
-    $pick: document.getElementById('jr-pick-folder'),
-    $pickFallback: document.getElementById('jr-pick-fallback'),
-    $rescan: document.getElementById('jr-rescan'),
-    $clear: document.getElementById('jr-clear'),
     $edition: document.getElementById('jr-edition'),
     $viewRadios: [...document.querySelectorAll('input[name="jr-view"]')],
     $styleRadios: [...document.querySelectorAll('input[name="jr-style"]')],
@@ -80,8 +72,6 @@ export async function initJohnson() {
     $districtMenu: document.getElementById('jr-district-menu'),
     $sectionMenu: document.getElementById('jr-section-menu'),
     $sectionSummary: document.getElementById('jr-section-summary-text'),
-    $folderToggle: document.getElementById('jr-folder-toggle'),
-    $folderBody: document.getElementById('jr-folder-body'),
     $districtSummary: document.getElementById('jr-district-summary-text'),
     $districtsAll: document.getElementById('jr-districts-all'),
     $districtsNone: document.getElementById('jr-districts-none'),
@@ -103,88 +93,42 @@ export async function initJohnson() {
     prefs: loadPrefs(),
   };
 
-  if (!storeAvailable()) {
-    showError('This browser cannot store the Johnson data locally (IndexedDB is unavailable).');
+  if (!johnsonStore.storeAvailable()) {
+    const $error = document.getElementById('jr-folder-error');
+    if ($error) {
+      $error.textContent = 'This browser cannot store the Johnson data locally (IndexedDB is unavailable).';
+      $error.hidden = false;
+    }
     return;
   }
 
+  // The store reports per-edition progress; route it to the panel's status line.
+  const store = {
+    ...johnsonStore,
+    importFromDirectory: (handle, opts = {}) => johnsonStore.importFromDirectory(handle, { ...opts, onProgress: progress }),
+    importFromFileList: (files) => johnsonStore.importFromFileList(files, { onProgress: progress }),
+  };
+  ui.panel = createFolderPanel({
+    prefix: 'jr', store, what: 'Johnson Report data', folder: 'JohnsonReport',
+    describe: (m) => {
+      const span = m.first && m.last ? `${m.first} to ${m.last}` : '';
+      const when = m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : '';
+      return `${m.editions} edition${m.editions === 1 ? '' : 's'} loaded (${span}), read ${when}`;
+    },
+    reload: loadFromStore,
+  });
   wireControls();
-  await loadFromStore();
+  await ui.panel.refresh();
   // Refill when the Local Data strip loads this tab from AppMarketData.
-  onSourcesUpdated(['johnson'], async () => { await loadFromStore(); await maybeAutoRefresh(); });
-  await maybeAutoRefresh();
+  onSourcesUpdated(['johnson'], () => ui.panel.refresh());
+  await ui.panel.autoRefresh();
 }
 
-function showError(msg) {
-  if (!ui.$error) return;
-  ui.$error.textContent = msg || '';
-  ui.$error.hidden = !msg;
-}
+const showError = (msg) => ui.panel?.showError(msg);
 
-function setStatus(text) {
-  ui.$status.textContent = text;
-}
-
-// --- Folder ------------------------------------------------------------------
+// --- Controls ----------------------------------------------------------------
 
 function wireControls() {
-  const { $pick, $pickFallback, $rescan, $clear } = ui;
-
-  if (fsAccessSupported()) {
-    $pick.hidden = false;
-    $pickFallback.hidden = true;
-    $pick.addEventListener('click', async () => {
-      showError('');
-      try {
-        const handle = await pickDirectory();
-        await runImport(handle, { force: true });
-      } catch (err) {
-        if (err?.name !== 'AbortError') showError(err?.message || String(err));
-      }
-    });
-    $rescan.addEventListener('click', async () => {
-      showError('');
-      const handle = await getSavedDirectory();
-      if (!handle) { showError('No folder is saved yet — choose the folder first.'); return; }
-      const perm = await directoryPermission(handle, { request: true });
-      if (perm !== 'granted') { showError('Access to the saved folder was not granted.'); return; }
-      try { await runImport(handle, { force: true }); }
-      catch (err) { showError(err?.message || String(err)); }
-    });
-  } else {
-    $pick.hidden = true;
-    $pickFallback.hidden = false;
-    $rescan.hidden = true;
-    $pickFallback.addEventListener('change', async () => {
-      showError('');
-      try {
-        setStatus('Reading…');
-        const summary = await importFromFileList($pickFallback.files, { onProgress: progress });
-        await loadFromStore();
-        setStatus(summaryText(summary));
-      } catch (err) {
-        showError(err?.message || String(err));
-      } finally {
-        $pickFallback.value = '';
-      }
-    });
-  }
-
-  $clear.addEventListener('click', async () => {
-    await clearJohnson();
-    ui.editions = [];
-    renderAll();
-    setStatus(noDataText());
-    $clear.hidden = true;
-  });
-
-  // Once editions are loaded the folder controls are rarely needed: the status
-  // line stays visible and the buttons + help fold away (remembered per browser).
-  ui.$folderToggle.addEventListener('click', () => {
-    ui.prefs = savePrefs({ folderCollapsed: !ui.prefs.folderCollapsed });
-    renderFolderBody();
-  });
-
   ui.$edition.addEventListener('change', () => {
     ui.prefs = savePrefs({ edition: ui.$edition.value });
     renderCharts();
@@ -220,88 +164,24 @@ function wireControls() {
 }
 
 function progress({ done, total, label }) {
-  setStatus(`Reading ${done + 1 > total ? total : done + 1} of ${total} (${label})…`);
-}
-
-async function runImport(handle, { force = false } = {}) {
-  setStatus('Reading folder…');
-  const summary = await importFromDirectory(handle, { onProgress: progress, force });
-  await loadFromStore();
-  setStatus(summaryText(summary));
-}
-
-function summaryText(s) {
-  if (!s) return noDataText();
-  const span = s.first && s.last ? `${s.first} to ${s.last}` : '';
-  const when = s.imported_at ? new Date(s.imported_at).toLocaleString('en-CA') : '';
-  return `${s.editions} edition${s.editions === 1 ? '' : 's'} loaded (${span}), read ${when}. ` +
-    (s.no_handle
-      ? 'Held in this browser only; re-pick the folder to load new editions.'
-      : 'Held in this browser only; the folder is re-checked each visit.');
-}
-
-function noDataText() {
-  return 'No Johnson Report data is published with this site. Run parse_johnson.py over your Word ' +
-    'editions, then choose the web-data folder it writes. The data stays in this browser — it is not uploaded.';
+  ui.panel?.setStatus(`Reading ${done + 1 > total ? total : done + 1} of ${total} (${label})…`);
 }
 
 async function loadFromStore() {
-  const eds = (await getAllEditions()) || [];
+  const eds = (await johnsonStore.getAllEditions()) || [];
   ui.editions = sortEditions(eds);
-  ui.$clear.hidden = ui.editions.length === 0;
-  const manifest = await getManifest();
-  setStatus(ui.editions.length ? summaryText(manifest) : noDataText());
   renderAll();
-}
-
-/** On a return visit with a saved handle: re-import silently when the folder changed. */
-async function maybeAutoRefresh() {
-  if (!fsAccessSupported()) return;
-  const handle = await getSavedDirectory();
-  if (!handle) return;
-  const perm = await directoryPermission(handle);
-  if (perm === 'granted') {
-    const upd = await checkForUpdates(handle);
-    if (upd?.count) {
-      try { await runImport(handle); } catch (err) { showError(err?.message || String(err)); }
-    }
-    return;
-  }
-  if (perm === 'prompt') {
-    // Chrome wants a click before re-granting; offer one rather than nag.
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'text-xs underline text-accent-600 ml-1';
-    btn.textContent = ui.editions.length ? 'Check the saved folder for new editions' : 'Re-open the saved folder';
-    btn.addEventListener('click', async () => {
-      btn.remove();
-      const p = await directoryPermission(handle, { request: true });
-      if (p !== 'granted') { showError('Access to the saved folder was not granted.'); return; }
-      try { await runImport(handle); } catch (err) { showError(err?.message || String(err)); }
-    });
-    ui.$status.appendChild(btn);
-  }
+  return ui.editions.length > 0;
 }
 
 // --- Sidebar -----------------------------------------------------------------
 
 function renderAll() {
-  renderFolderBody();
   renderEditionPicker();
   renderDistrictPicker();
   renderTypePicker();
   renderSectionToggles();
   renderCharts();
-}
-
-function renderFolderBody() {
-  // With nothing loaded the folder controls are the only way in, so never hide them.
-  const loaded = ui.editions.length > 0;
-  const collapsed = loaded && !!ui.prefs.folderCollapsed;
-  ui.$folderBody.hidden = collapsed;
-  ui.$folderToggle.hidden = !loaded;
-  ui.$folderToggle.textContent = collapsed ? 'Show' : 'Hide';
-  ui.$folderToggle.setAttribute('aria-expanded', String(!collapsed));
 }
 
 function renderEditionPicker() {

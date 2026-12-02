@@ -226,6 +226,7 @@ export async function initNewmark() {
         : 'Brokerage Reports data loaded, but it has no Newmark rates — re-run Brokerage-Reports\\ingest\\run.bat';
     },
     reload: load,
+    announce: ['brokerage'],
   });
   ui.$edition.addEventListener('change', () => { ui.prefs = savePrefs({ edition: ui.$edition.value }); render(); });
   ui.$city.addEventListener('change', () => { ui.prefs = savePrefs({ city: ui.$city.value }); render(); });

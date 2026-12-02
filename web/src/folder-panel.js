@@ -25,6 +25,7 @@
  */
 
 import { getPref, setPref } from './prefs.js';
+import { announceSources } from './market-data-channel.js';
 
 /**
  * @param {Object} o
@@ -38,6 +39,9 @@ import { getPref, setPref } from './prefs.js';
  * @param {() => Promise<boolean>} o.reload  re-read the store and redraw; resolves true when data is held
  * @param {string} [o.prefKey]     where the Hide/Show choice is kept (default `folderPanel.<prefix>`)
  * @param {(err: Error) => void} [o.onError]
+ * @param {string[]} [o.announce]  sources to announce after this tab reads or
+ *                                 disconnects the folder, so other tabs on the
+ *                                 same store redraw (Newmark ↔ Brokerage Reports, …)
  */
 export function createFolderPanel(o) {
   const $ = (s) => document.getElementById(`${o.prefix}-${s}`);
@@ -88,6 +92,7 @@ export function createFolderPanel(o) {
     setStatus('Reading folder…');
     await o.store.importFromDirectory(handle, { force });
     await refresh();
+    announceSources(o.announce || []);
   }
   const fail = (err) => {
     if (err?.name === 'AbortError') return;
@@ -123,7 +128,7 @@ export function createFolderPanel(o) {
       el.fallback.hidden = false;
       el.fallback.addEventListener('change', async () => {
         showError('');
-        try { setStatus('Reading folder…'); await o.store.importFromFileList(el.fallback.files); await refresh(); }
+        try { setStatus('Reading folder…'); await o.store.importFromFileList(el.fallback.files); await refresh(); announceSources(o.announce || []); }
         catch (err) { fail(err); await refresh(); }
         finally { el.fallback.value = ''; }
       });
@@ -133,6 +138,7 @@ export function createFolderPanel(o) {
     showError('');
     try { await o.store.disconnect(); } catch (err) { fail(err); }
     await refresh();
+    announceSources(o.announce || []);
   });
   el.toggle?.addEventListener('click', () => {
     setPref(prefKey, { ...(getPref(prefKey) || {}), collapsed: !collapsed() });
