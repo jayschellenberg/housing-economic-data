@@ -20,6 +20,7 @@ import { resolveProvince, rememberProvince } from './prefs.js';
 import { escapeHtml } from './escape.js';
 import { initStartsMap } from './starts-map.js';
 import { shardUrl } from './shards.js';
+import { withBusy } from './busy.js';
 
 const SERIES = ['Starts', 'Completions', 'Under Construction',
                 'Absorbed Units', 'Unabsorbed Inventory'];
@@ -188,7 +189,7 @@ export async function initStarts({ manifest }) {
       return;
     }
 
-    const shard = await loadStartsShard(state.geoLevel, state.geoUid);
+    const shard = await withBusy(['hs-chart-grid'], loadStartsShard(state.geoLevel, state.geoUid));
     if (!shard) {
       $empty.hidden = false; $empty.classList.remove('hidden');
       cards.forEach(c => c.render(null, ''));

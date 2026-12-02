@@ -42,6 +42,7 @@ import { initMarketDataBar } from './market-data-bar.js';
 import { initNavMenus, syncNavMenus } from './nav-menus.js';
 import { wireChartDocExports } from './doc-image-export.js';
 import { getFirm, setFirm, onFirmChange } from './firm.js';
+import { withBusy } from './busy.js';
 
 const SERIES_PANELS = [
   'Median Rent',
@@ -383,7 +384,8 @@ async function bootstrap() {
   // below. The snapshot tab's KPIs live in the indicators view, so it shares that
   // init.
   const initIndicatorsOnce = once(() =>
-    initIndicators().catch(err => console.error('[indicators bootstrap]', err)));
+    withBusy(['mi-snapshot', 'mi-chart-grid'], initIndicators())
+      .catch(err => console.error('[indicators bootstrap]', err)));
   const tabInit = {
     tables:        once(() => initTables({ geographies, manifest, loadShard })),
     compare:       once(() => initCompare({ geographies, capabilities, manifest, categoryOrder: CATEGORY_ORDER, loadShard })),
@@ -397,8 +399,8 @@ async function bootstrap() {
     affordability: once(() => initAffordability().catch(err => console.error('[affordability bootstrap]', err))),
     rtb:           once(() => initRtb().catch(err => console.error('[rtb bootstrap]', err))),
     agriculture:   once(() => initAgriculture().catch(err => console.error('[agriculture bootstrap]', err))),
-    construction:  once(() => initConstruction().catch(err => console.error('[construction bootstrap]', err))),
-    leasing:       once(() => initLeasing().catch(err => console.error('[leasing bootstrap]', err))),
+    construction:  once(() => withBusy(['cc-chart-grid'], initConstruction()).catch(err => console.error('[construction bootstrap]', err))),
+    leasing:       once(() => withBusy(['cl-chart-grid'], initLeasing()).catch(err => console.error('[leasing bootstrap]', err))),
     johnson:       once(() => initJohnson().catch(err => console.error('[johnson bootstrap]', err))),
     caprates:      once(() => initCapRates().catch(err => console.error('[cap-rates bootstrap]', err))),
     yardi:         once(() => initYardi().catch(err => console.error('[yardi bootstrap]', err))),

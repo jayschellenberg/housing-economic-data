@@ -288,10 +288,13 @@ export const MAX_MONTH_TICKS = 6;
  *
  * @param {Date} lo
  * @param {Date} hi
- * @param {{ quarters?: boolean }} [opts]
+ * `maxTicks` (year ticks only): the most labels the axis has room for; the
+ * year step widens (1/2/5/10/20/25/50) until they fit.
+ *
+ * @param {{ quarters?: boolean, maxTicks?: number }} [opts]
  * @returns {{ ticks?: Date[], tickFormat: Function }}
  */
-export function dateAxisTicks(lo, hi, { quarters = false } = {}) {
+export function dateAxisTicks(lo, hi, { quarters = false, maxTicks = Infinity } = {}) {
   const y0 = lo?.getUTCFullYear?.(), y1 = hi?.getUTCFullYear?.();
   const monthYear = quarters
     ? (d) => `Q${Math.floor(d.getUTCMonth() / 3) + 1} ${d.getUTCFullYear()}`
@@ -311,7 +314,14 @@ export function dateAxisTicks(lo, hi, { quarters = false } = {}) {
     return { ticks, tickFormat: monthYear };
   }
   const span = y1 - y0;
-  const step = span <= 12 ? 1 : span <= 24 ? 2 : span <= 50 ? 5 : 10;
+  // Step by span, then widen it until the labels fit `maxTicks` (a century of
+  // farmland values every 10 years ran "193019401950…" together in a
+  // half-width card).
+  const STEPS = [1, 2, 5, 10, 20, 25, 50];
+  let si = STEPS.indexOf(span <= 12 ? 1 : span <= 24 ? 2 : span <= 50 ? 5 : 10);
+  const countFor = (k) => Math.floor(y1 / k) - Math.ceil(y0 / k) + 1;
+  while (si < STEPS.length - 1 && countFor(STEPS[si]) > maxTicks) si++;
+  const step = STEPS[si];
   const ticks = [];
   for (let y = Math.ceil(y0 / step) * step; y <= y1; y += step) {
     const d = new Date(Date.UTC(y, 0, 1));
