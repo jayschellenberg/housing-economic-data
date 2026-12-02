@@ -356,7 +356,7 @@ export async function initAffordability() {
       host.replaceChildren(svg);
     };
     const card = document.createElement('section');
-    card.className = 'chart-card';
+    card.className = 'chart-card aff-card';
     card.innerHTML = `<header class="chart-title">${label} affordability — ${escapeHtml(provName)}</header>
       <p class="chart-sub">Housing payment as % of median household income · red line = ${AFFORD_LINE}% affordability threshold</p>
       <div data-role="plot" class="cmhc-plot"></div>
