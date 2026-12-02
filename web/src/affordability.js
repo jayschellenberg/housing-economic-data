@@ -17,8 +17,9 @@
  */
 
 import * as Plot from '@observablehq/plot';
-import { themed, frameMark, PALETTE, plotFitted, BAR_TIP } from './plot-theme.js';
+import { themed, frameMark, PALETTE, plotFitted, plotWidth, fitPlotWidth, BAR_TIP } from './plot-theme.js';
 import { downloadCard } from './chart.js';
+import { setExportRedraw } from './png-export.js';
 import { mapCard } from './map.js';
 import { provinceGeo, hasProvinceGeo } from './geo.js';
 import { getPref, setPref, resolveProvince, rememberProvince } from './prefs.js';
@@ -326,6 +327,7 @@ export async function initAffordability() {
     return base.map(factors);
   }
 
+  let stopFit = () => {};
   function renderChart(showRent, showBuy) {
     $charts.replaceChildren();
     const sel = byUid.get(state.uid);
@@ -336,19 +338,23 @@ export async function initAffordability() {
     const data = rows.filter(r => !miss(r[key])).map(r => ({ area: r.name, value: r[key] }));
     if (!data.length) return;
     const maxV = Math.max(AFFORD_LINE + 5, ...data.map(d => d.value));
-    const svg = plotFitted(themed({
-      height: Math.max(240, data.length * 30 + 70), marginTop: 10, marginLeft: 140, marginBottom: 44, marginRight: 18,
-      x: { label: '% of household income →', domain: [0, maxV], tickFormat: v => `${v}%` },
-      y: { label: null, domain: data.slice().sort((a, b) => a.value - b.value).map(d => d.area) },
-      marks: [
-        Plot.gridX({ stroke: '#e5e7eb' }),
-        Plot.barX(data, { x: 'value', y: 'area', fill: PALETTE[0], sort: { y: '-x' },
-                          title: d => `${d.area}: ${d.value.toFixed(1)}% of income`, ...BAR_TIP }),
-        Plot.ruleX([AFFORD_LINE], { stroke: '#dc2626', strokeDasharray: '4,3' }),
-        frameMark(),
-      ],
-    }));
-    svg.style.overflow = 'visible';                 // don't clip the x-axis label at the viewBox edge
+    const draw = (height = null) => {
+      const svg = plotFitted(themed({
+        width: plotWidth(host),
+        height: height ?? Math.max(240, data.length * 30 + 70), marginTop: 10, marginLeft: 140, marginBottom: 44, marginRight: 18,
+        x: { label: '% of household income →', domain: [0, maxV], tickFormat: v => `${v}%` },
+        y: { label: null, domain: data.slice().sort((a, b) => a.value - b.value).map(d => d.area) },
+        marks: [
+          Plot.gridX({ stroke: '#e5e7eb' }),
+          Plot.barX(data, { x: 'value', y: 'area', fill: PALETTE[0], sort: { y: '-x' },
+                            title: d => `${d.area}: ${d.value.toFixed(1)}% of income`, ...BAR_TIP }),
+          Plot.ruleX([AFFORD_LINE], { stroke: '#dc2626', strokeDasharray: '4,3' }),
+          frameMark(),
+        ],
+      }));
+      svg.style.overflow = 'visible';               // don't clip the x-axis label at the viewBox edge
+      host.replaceChildren(svg);
+    };
     const card = document.createElement('section');
     card.className = 'chart-card';
     card.innerHTML = `<header class="chart-title">${label} affordability — ${escapeHtml(provName)}</header>
@@ -357,10 +363,15 @@ export async function initAffordability() {
       <div class="chart-caption"><span class="chart-caption-left"></span>
         <span class="chart-source">Source: StatsCan Census, CMHC/CREA, Bank of Canada</span></div>
       <div class="chart-actions"><button type="button" data-role="dl-png">Download PNG</button></div>`;
-    card.querySelector('[data-role="plot"]').appendChild(svg);
+    const host = card.querySelector('[data-role="plot"]');
     const fname = `affordability_${label}_${provName}_${new Date().toISOString().slice(0, 10)}.png`.replace(/\s+/g, '-');
     card.querySelector('[data-role="dl-png"]').onclick = () => downloadCard(card, fname);
+    // Attach before drawing so the plot is built at the card's real width.
     $charts.appendChild(card);
+    draw();
+    stopFit();
+    stopFit = fitPlotWidth(host, () => draw());
+    setExportRedraw(card, draw);
   }
 
   function renderTable(sel, showRent, showBuy) {

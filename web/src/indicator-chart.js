@@ -18,7 +18,8 @@ import * as Plot from '@observablehq/plot';
 import { ticks as d3Ticks } from 'd3';
 import { downloadCardPng, setExportRedraw, EXPORT_W, EXPORT_H, EXPORT_DPI } from './png-export.js';
 import { themed, PALETTE, gridMarks, frameMark, mirrorYMarks, percentTickFormat, sfTickFormat, personsTickFormat, MIRROR_Y_MARGIN,
-         plotWidth, plotHeight, fitPlotWidth, dateAxisTicks, plotFitted } from './plot-theme.js';
+         plotWidth, plotHeight, fitPlotWidth, dateAxisTicks, plotFitted,
+         dashPatternsFor, lineSwatchHtml } from './plot-theme.js';
 import { escapeHtml } from './escape.js';
 import { getFirm, onFirmChange } from './firm.js';
 import { INDICATOR_FMT as FMT, indicatorFmt as fmt } from './format.js';
@@ -799,6 +800,9 @@ export function buildIndicatorCard(container, {
       seriesMeta.filter(s => dashedIds.has(s.id)).map(s => s.chartLabel || s.id));
     const solidPoints  = filtered.filter(p => !dashedIds.has(p.id));
     const dashedPoints = filtered.filter(p => dashedIds.has(p.id));
+    // Each dashed series its own pattern, in legend order, so two dashed
+    // lines never look alike.
+    const dashOf = dashPatternsFor(colorDomain.filter(l => dashedLabels.has(l)));
 
     // Axis ticks are formatted for readability, not precision: a percent axis
     // drops to whole percents when it spans enough ground (see
@@ -871,12 +875,14 @@ export function buildIndicatorCard(container, {
           stroke: REF_COLOUR, strokeWidth: 1, strokeDasharray: '4 3',
         })] : []),
         ...(allowsNegative ? [Plot.ruleY([0], { stroke: '#52525b', strokeWidth: 0.8 })] : []),
-        // Two line marks rather than one, so a subset of the series can be
-        // drawn dashed (the reference chart dashes cap rates to set them
-        // apart from the interest rates). Both read `stroke: 'label'` off the
-        // same colour scale, so a series keeps its colour either way.
+        // One mark for the solid series and one per dashed series, so a subset
+        // can be drawn dashed (the reference chart dashes cap rates to set them
+        // apart from the interest rates), each in its own pattern. All read
+        // `stroke: 'label'` off the same colour scale, so a series keeps its
+        // colour either way.
         ...(opts.layered && solidPoints.length ? layeredLineMarks(solidPoints, colorDomain, lineWidth) : []),
-        ...[[opts.layered ? [] : solidPoints, null], [dashedPoints, '7 4']]
+        ...[[opts.layered ? [] : solidPoints, null],
+            ...[...dashOf].map(([label, dash]) => [dashedPoints.filter(p => p.label === label), dash])]
           .filter(([pts]) => pts.length)
           .map(([pts, dash]) => Plot.lineY(pts, {
             x: 'date',
@@ -970,18 +976,9 @@ export function buildIndicatorCard(container, {
       const colour = seriesColours[i];
       const item = document.createElement('div');
       item.className = 'cmhc-plot-legend-item';
-      // A dashed series gets a dashed swatch, so the legend says which line
-      // is which without having to trace it back to the chart.
-      const isDashed = dashedLabels.has(cat);
-      const swatchClass = `cmhc-plot-legend-swatch${isDashed ? ' cmhc-plot-legend-swatch-dashed' : ''}`;
-      // background-IMAGE, not the shorthand: the shorthand would reset the
-      // size/position rules that turn the gradient into a dashed line.
-      const swatchStyle = isDashed
-        ? `background-image:repeating-linear-gradient(90deg, ${colour} 0 5px, transparent 5px 9px)`
-        : `background:${colour}`;
-      item.innerHTML =
-        `<span class="${swatchClass}" style="${swatchStyle}"></span>` +
-        `<span class="cmhc-plot-legend-text"></span>`;
+      // A line swatch in the series' own colour and dash pattern, so the
+      // legend says which line is which without tracing it back to the chart.
+      item.innerHTML = `${lineSwatchHtml(colour, dashOf.get(cat))}<span class="cmhc-plot-legend-text"></span>`;
       const $text = item.querySelector('.cmhc-plot-legend-text');
       $text.textContent = cat;
       if (annualByLabel.has(cat)) $text.appendChild(exportAnnual(` ${annualByLabel.get(cat).text}`));
