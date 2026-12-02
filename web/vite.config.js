@@ -48,6 +48,18 @@ function censusSummaryPlugin() {
 export default defineConfig({
   plugins: [tailwindcss(), censusSummaryPlugin()],
   cacheDir: process.env.VITE_CACHE_DIR || 'node_modules/.vite',
+  // Dev stand-in for the /gh-data edge proxy (api/gh-data.js, Vercel only), so
+  // the CMHC rental and starts shards load under `npm run dev` too. Same
+  // upstream: /gh-data/<repo>/<sha>/<path> → raw.githubusercontent.com/<owner>/...
+  server: {
+    proxy: {
+      '/gh-data/': {
+        target: 'https://raw.githubusercontent.com',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/gh-data\//, '/jayschellenberg/'),
+      },
+    },
+  },
   define: {
     __APP_COMMIT__: JSON.stringify(resolveCommit()),
     __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString()),

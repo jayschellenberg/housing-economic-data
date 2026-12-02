@@ -53,6 +53,26 @@ const Y_LABEL = {
 };
 
 /**
+ * Year ticks for a lo..hi axis: both endpoint years always show (Plot's
+ * default drops them on a tight domain), the ones between fall on multiples of
+ * the step (every 1/2/5/10 years by span), and an in-between tick less than a
+ * full step from an endpoint is dropped so the two labels cannot collide
+ * (1991–2025 once ended "…2016 2021 2025" with the last two touching).
+ */
+export function yearAxisTicks(lo, hi) {
+  if (!Number.isFinite(lo) || !Number.isFinite(hi)) return [];
+  if (lo === hi) return [lo];
+  const span = hi - lo;
+  const step = span <= 12 ? 1 : span <= 24 ? 2 : span <= 50 ? 5 : 10;
+  const ticks = [lo];
+  for (let y = Math.ceil(lo / step) * step; y < hi; y += step) {
+    if (y - lo >= step && hi - y >= step) ticks.push(y);
+  }
+  ticks.push(hi);
+  return ticks;
+}
+
+/**
  * Build a chart card and append it to `container`.
  * Returns a `render(rows, sub)` function the caller invokes with the
  * filtered record array and a subtitle string.
@@ -148,11 +168,7 @@ export function buildChartCard(container, { series }) {
     const yearsPresent = [...new Set(rows.map(r => r.year).filter(Number.isFinite))].sort((a, b) => a - b);
     const yMinYr = yearsPresent[0];
     const yMaxYr = yearsPresent[yearsPresent.length - 1];
-    const yrSpan = yMaxYr - yMinYr;
-    const step   = yrSpan <= 12 ? 1 : yrSpan <= 24 ? 2 : yrSpan <= 50 ? 5 : 10;
-    const tickYears = [];
-    for (let y = yMinYr; y <= yMaxYr; y += step) tickYears.push(y);
-    if (tickYears[tickYears.length - 1] !== yMaxYr) tickYears.push(yMaxYr);
+    const tickYears = yearAxisTicks(yMinYr, yMaxYr);
 
     // Whole-percent ticks once the axis spans enough ground; the precise value
     // is still in the point tooltip and the tables. Non-percent panels (rents,

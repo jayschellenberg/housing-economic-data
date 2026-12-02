@@ -32,7 +32,7 @@
              title="Rental, housing, census and economic data">Housing &amp; Economic Data</a>
           <a id="group-link-local" href="#caprates" data-group="local"
              class="cmhc-group-link"
-             title="Cap Rates, Cap Rates vs Interest, Market Discount Rates, Multifamily (Yardi Rental, Rentals.ca, Rent Comparison by Source, Rental Dashboard), Commercial (Johnson Report, Altus Costs, Brokerage Reports), Commercial Dashboard, FCC Farmland, Zoning (Expt), Neighbourhood (Expt)">Local Data</a>
+             title="Cap Rates, Cap Rates vs Interest, Market Discount Rates, Multifamily (Yardi Rental, Rentals.ca, Rent Comparison by Source, Rental Dashboard), Commercial (Johnson Report, Altus Costs, Brokerage Reports), Commercial Dashboard, FCC Farmland, Parade of Homes, Zoning (Experimental), Neighbourhood (Experimental)">Local Data</a>
         </nav>
         <!-- Signs every indicator chart's caption, and so every PNG exported from
              one (see firm.js). The only place it is set; saved per browser once
@@ -213,7 +213,7 @@
             class="w-full text-sm bg-accent-500 hover:bg-accent-600 text-white rounded px-3 py-1.5">
             Download Excel (charts)
           </button>
-          <p class="text-xs text-neutral-500">All four charts as images — one per page / worksheet.</p>
+          <p class="text-xs text-neutral-500">All charts as images — one per page / worksheet.</p>
         </section>
       </aside>
 
@@ -232,7 +232,7 @@
         <section id="charts-map"></section>
 
         <footer class="text-xs text-neutral-500 pt-4 border-t border-neutral-200" id="footer">
-          Adapted from CMHC, Rental Market Survey (Rms), <span id="data-as-of">…</span>. This does not constitute an endorsement by CMHC of this product.
+          Adapted from CMHC, Rental Market Survey (RMS), <span id="data-as-of">…</span>. This does not constitute an endorsement by CMHC of this product.
         </footer>
       </main>
     </div>
@@ -307,7 +307,7 @@
         <div id="cmp-output" class="space-y-4"></div>
         <section id="cmp-map"></section>
         <footer class="text-xs text-neutral-500 pt-4 border-t border-neutral-200">
-          Adapted from CMHC, Rental Market Survey (Rms), October snapshot. Areas are compared within a single province. This does not constitute an endorsement by CMHC of this product.
+          Adapted from CMHC, Rental Market Survey (RMS), October snapshot. Areas are compared within a single province. This does not constitute an endorsement by CMHC of this product.
         </footer>
       </main>
     </div>
@@ -372,7 +372,7 @@
         <div id="tbl-output" class="space-y-4"></div>
         <section id="tbl-map"></section>
         <footer class="text-xs text-neutral-500 pt-4 border-t border-neutral-200">
-          Adapted from CMHC, Rental Market Survey (Rms), <span id="tbl-data-as-of">…</span>. This does not constitute an endorsement by CMHC of this product.
+          Adapted from CMHC, Rental Market Survey (RMS), <span id="tbl-data-as-of">…</span>. This does not constitute an endorsement by CMHC of this product.
         </footer>
       </main>
     </div>
@@ -440,7 +440,7 @@
         <section class="space-y-3" id="sr-table-grid"></section>
 
         <footer class="text-xs text-neutral-500 pt-4 border-t border-neutral-200">
-          Adapted from CMHC, Secondary Rental Market Survey (Srms), <span id="sr-data-as-of">…</span>. This does not constitute an endorsement by CMHC of this product.
+          Adapted from CMHC, Secondary Rental Market Survey (SRMS), <span id="sr-data-as-of">…</span>. This does not constitute an endorsement by CMHC of this product.
         </footer>
       </main>
     </div>
@@ -528,7 +528,7 @@
         <section id="hs-map"></section>
 
         <footer class="text-xs text-neutral-500 pt-4 border-t border-neutral-200">
-          Adapted from CMHC, Starts &amp; Completions Survey (Scss), <span id="hs-data-as-of">…</span>. This does not constitute an endorsement by CMHC of this product.
+          Adapted from CMHC, Starts &amp; Completions Survey (SCSS), <span id="hs-data-as-of">…</span>. This does not constitute an endorsement by CMHC of this product.
         </footer>
       </main>
     </div>
@@ -2568,10 +2568,11 @@
       </aside>
 
       <main class="p-4 space-y-4 overflow-x-hidden">
-        <p id="cr-empty" class="text-sm text-neutral-600 max-w-2xl">
-          No cap-rate data is loaded. This site publishes none of it: choose the firm's shared <code>AppMarketData</code>
-          folder or its <code>CapRates</code> subfolder (published by <code>ingest\run.bat</code> in the Cap-Rates project). The charts render from that folder in this browser only.
-        </p>
+        <div id="cr-empty" class="text-sm text-neutral-700 max-w-2xl bg-neutral-50 border border-neutral-200 rounded px-4 py-3 space-y-1">
+          <p class="font-semibold text-neutral-900">Next step: click <em>Choose folder</em> in the Data folder panel on the left.</p>
+          <p>No cap-rate data is loaded. This site publishes none of it: choose the firm's shared <code>AppMarketData</code>
+          folder or its <code>CapRates</code> subfolder (published by <code>ingest\run.bat</code> in the Cap-Rates project). The charts render from that folder in this browser only.</p>
+        </div>
         <section id="cr-chart-grid" class="space-y-6"></section>
         <footer class="text-xs text-neutral-500 pt-4 border-t border-neutral-200">
           Source: Colliers, CBRE and Cushman &amp; Wakefield published quarterly cap-rate surveys, Winnipeg, as compiled in the firm's Cap Rate Tables workbook.
@@ -2659,7 +2660,7 @@
 
       <main class="p-4 space-y-4 overflow-x-hidden">
         <div id="zn-wip" role="note" class="bg-amber-50 border border-amber-300 border-l-4 border-l-amber-500 text-amber-900 rounded px-4 py-3 max-w-4xl">
-          <p class="text-sm font-bold uppercase tracking-wide">Work in progress — verify before use</p>
+          <p class="text-sm font-bold uppercase tracking-wide">Experimental — work in progress, verify before use</p>
           <p class="text-sm mt-1">This Zoning tab is still being built. Zones, permitted uses and bulk requirements are compiled from municipal by-laws and may be incomplete, out of date or wrong. Check every figure against the governing by-law before relying on it in a report.</p>
         </div>
         <p id="zn-empty" class="text-sm text-neutral-600 max-w-2xl">

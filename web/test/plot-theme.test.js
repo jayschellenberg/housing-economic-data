@@ -129,6 +129,13 @@ describe('dateAxisTicks', () => {
     const { ticks, tickFormat } = dateAxisTicks(d('2022-04-01'), d('2026-04-01'), { quarters: true });
     expect(ticks.map(tickFormat)).toEqual(['Q1 2023', 'Q1 2024', 'Q1 2025', 'Q1 2026']);
   });
+  it('widens the year step until the labels fit maxTicks', () => {
+    // 1921-2025 farmland: every 10 years is 10 labels; room for 6 → every 20.
+    const { ticks, tickFormat } = dateAxisTicks(d('1921-01-01'), d('2025-01-01'), { maxTicks: 6 });
+    expect(ticks.map(tickFormat)).toEqual(['1940', '1960', '1980', '2000', '2020']);
+    // Plenty of room: unchanged from the span rule.
+    expect(dateAxisTicks(d('1921-01-01'), d('2025-01-01'), { maxTicks: 40 }).ticks).toHaveLength(10);
+  });
   it('spaces a ten-month axis every two months, on the calendar', () => {
     const { ticks } = dateAxisTicks(d('2025-11-01'), d('2026-09-01'));
     // Every second month from January: Nov, Jan, Mar, May, Jul, Sep.

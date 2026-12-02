@@ -845,7 +845,11 @@ export function buildIndicatorCard(container, {
         type: 'utc',
         label: xLabel,
         labelOffset: 42,
-        ...dateAxisTicks(xMin, xMax, { quarters: !!opts.quarterTicks }),
+        // ~48px per year label ("2020" plus a gap) across the inner plot width.
+        ...dateAxisTicks(xMin, xMax, {
+          quarters: !!opts.quarterTicks,
+          maxTicks: Math.max(3, Math.floor((width - 2 * (sideMargin || MIRROR_Y_MARGIN)) / 48)),
+        }),
         inset: 8,
       },
       y: {

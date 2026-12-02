@@ -289,17 +289,27 @@ export async function initAffordability() {
 
   function renderHeadline(sel, showRent, showBuy) {
     if (!sel) { $headline.innerHTML = ''; return; }
-    const card = (label, factor, sub) => `
+    // A missing factor reads "Not available for <area>" plus why, in place of
+    // a bare "**" (tables keep "**", the site-wide missing-data marker).
+    const card = (label, factor, sub) => miss(factor) ? `
+      <div class="aff-stat">
+        <div class="aff-stat-label">${escapeHtml(label)}</div>
+        <div class="aff-stat-value aff-stat-na">Not available for ${escapeHtml(sel.name)}</div>
+        <div class="aff-stat-sub">${sub}</div>
+      </div>` : `
       <div class="aff-stat ${band(factor)}">
         <div class="aff-stat-label">${escapeHtml(label)}</div>
         <div class="aff-stat-value">${fPct(factor)}</div>
         <div class="aff-stat-sub">${sub}</div>
       </div>`;
+    const buyMissingWhy = priceByUid.size
+      ? 'CREA home-price benchmarks cover Winnipeg and six western centres only.'
+      : 'Home prices (CREA) are internal use only and not published on this site.';
     const cards = [];
     if (showRent) cards.push(card('Rental', sel.rentFactor,
-      miss(sel.rentFactor) ? 'no income/rent data' : `${fUsd(sel.rentUsed)}/mo (${sel.rentBasis === 'CMHC' ? 'CMHC avg' : 'census median'}) · ${bandWord(sel.rentFactor)}`));
+      miss(sel.rentFactor) ? 'No census income or rent figure for this area.' : `${fUsd(sel.rentUsed)}/mo (${sel.rentBasis === 'CMHC' ? 'CMHC avg' : 'census median'}) · ${bandWord(sel.rentFactor)}`));
     if (showBuy) cards.push(card('Purchase', sel.buyFactor,
-      miss(sel.buyFactor) ? 'no home-price data' : `${fUsd(sel.payment)}/mo · ${bandWord(sel.buyFactor)}`));
+      miss(sel.buyFactor) ? buyMissingWhy : `${fUsd(sel.payment)}/mo · ${bandWord(sel.buyFactor)}`));
     $headline.innerHTML = `
       <div class="cmhc-hsk-title">${escapeHtml(sel.name)} — affordability <span>(${escapeHtml(sel.year)} income, ${state.rate.toFixed(2)}% mortgage)</span></div>
       <div class="aff-stat-row">${cards.join('')}</div>

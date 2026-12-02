@@ -258,8 +258,9 @@ a.hs-link { display: inline-flex; align-items: center; gap: 4px; }
 .chart-card .chart-actions { display: flex; gap: 6px; margin-top: 8px; justify-content: flex-end; }
 .chart-card .chart-actions button {
   font: inherit;
-  font-size: 11px;
-  padding: 3px 10px;
+  font-size: 13px;
+  min-height: 32px;
+  padding: 5px 14px;
   border: 1px solid var(--hs-neutral-300);
   border-radius: 4px;
   background: var(--hs-neutral-50);
