@@ -244,6 +244,8 @@ function setupTabs(initial, onActivate) {
     // synchronous inits (tables/compare/starts) — one failing tab must not wedge
     // tab switching.
     try { onActivate?.(name); } catch (e) { console.error('[tab init]', name, e); }
+    // Local Data tabs re-check their folder for new data on each visit (folder-panel.js).
+    window.dispatchEvent(new CustomEvent('hed:tab-activated', { detail: { name } }));
     sizeSubappFrames();
   }
 

@@ -62,7 +62,7 @@ export async function initNeighbourhood() {
   // re-reads the folder: report it as changed and let the import skip what is not.
   const store = { ...nbStore, checkForUpdates: async () => ({ changed: true }) };
   ui.panel = createFolderPanel({
-    prefix: 'nb', store, what: 'neighbourhood data', folder: 'Neighbourhood',
+    prefix: 'nb', store, what: 'neighbourhood data', folder: 'Neighbourhood', rereadEachVisit: true,
     describe: (m) => {
       const when = m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : '';
       return `${m.areas} areas, ${m.items} neighbourhoods and communities, ${m.edits} saved edits, read ${when}`
