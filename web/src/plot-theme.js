@@ -6,16 +6,44 @@
 
 import * as Plot from '@observablehq/plot';
 
+// No red/green pair (the commonest colour-blind confusion): slot 3 was a
+// mid green that read as the same olive as the red beside it to many viewers.
+// Teal reads blue to them; the red is deeper so it stays clear of the amber.
+// Dashes (DASH_PATTERNS) carry the rest. Every colour is at least 3:1 against
+// white.
 export const PALETTE = [
-  '#1e3a8a', // primary blue
-  '#dc2626', // red
-  '#16a34a', // green
+  '#1e3a8a', // navy
+  '#b91c1c', // deep red
+  '#0f766e', // teal
   '#d97706', // amber
   '#7c3aed', // violet
   '#0891b2', // cyan
   '#be185d', // pink
   '#65a30d', // lime
 ];
+
+/**
+ * Dash patterns for the dashed series of one chart, handed out in legend
+ * order, so no two dashed lines look alike: dash, dot, dash-dot, long dash,
+ * short dash, long-dot. The aggregate (Total / All) stays solid.
+ */
+export const DASH_PATTERNS = ['7 4', '2 3', '10 3 2 3', '13 4', '4 3', '13 3 2 3 2 3'];
+
+/** Map each dashed label (in the order given) to its own DASH_PATTERNS entry. */
+export function dashPatternsFor(labels) {
+  return new Map([...labels].map((l, i) => [l, DASH_PATTERNS[i % DASH_PATTERNS.length]]));
+}
+
+/**
+ * Legend swatch for a line series: a short stroke in the series colour and,
+ * when dashed, its own dash pattern, so the legend shows exactly the line the
+ * chart draws. Inline SVG, so the PNG export keeps it.
+ */
+export function lineSwatchHtml(colour, dash = null) {
+  const safe = (v) => String(v).replace(/[^#\w\s.,()%-]/g, '');
+  return `<svg class="cmhc-plot-legend-line" width="30" height="10" viewBox="0 0 30 10" aria-hidden="true">`
+    + `<line x1="1" y1="5" x2="29" y2="5" stroke="${safe(colour)}" stroke-width="3"${dash ? ` stroke-dasharray="${safe(dash)}"` : ''}/></svg>`;
+}
 
 /**
  * Unit-type colours as the CMHC Rental Charts draw them (PALETTE in category

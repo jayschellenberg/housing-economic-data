@@ -14,8 +14,9 @@
  */
 
 import * as Plot from '@observablehq/plot';
-import { themed, frameMark, PALETTE, plotFitted, BAR_TIP } from './plot-theme.js';
+import { themed, frameMark, PALETTE, plotFitted, plotWidth, fitPlotWidth, BAR_TIP } from './plot-theme.js';
 import { downloadCard } from './chart.js';
+import { setExportRedraw } from './png-export.js';
 import { mapCard, quantileChoropleth } from './map.js';
 import { provinceGeo, hasProvinceGeo } from './geo.js';
 import { resolveProvince, rememberProvince } from './prefs.js';
@@ -299,8 +300,8 @@ export async function initHousing() {
       DT_SHORT.forEach((lbl, i) => { if (c.types?.[i] != null) data.push({ year: y, type: lbl, value: c.types[i] }); });
     }
     if (data.length) {
-      const svg = plotFitted(themed({
-        height: 320, marginBottom: 30,
+      const svg = (width, height) => plotFitted(themed({
+        width, height: height || 320, marginBottom: 30,
         x: { type: 'band', label: null },
         y: { label: 'Occupied dwellings', tickFormat: v => Number(v).toLocaleString() },
         color: { domain: DT_SHORT, range: PALETTE, legend: true },
@@ -334,8 +335,8 @@ export async function initHousing() {
     // Chart: horizontal bar of structural types for the year.
     const data = DT_SHORT.map((lbl, i) => ({ type: lbl, value: c.types?.[i] })).filter(d => d.value != null);
     if (data.length) {
-      const svg = plotFitted(themed({
-        height: 320, marginLeft: 110, marginBottom: 28,
+      const svg = (width, height) => plotFitted(themed({
+        width, height: height || 320, marginLeft: 110, marginBottom: 28,
         x: { label: 'Occupied dwellings', tickFormat: v => Number(v).toLocaleString(), inset: 0 },
         y: { label: null },
         color: { legend: false },
@@ -414,8 +415,8 @@ export async function initHousing() {
       // dwelling type mix chart so the two sit side by side in the chart grid.
       const ageData = [];
       for (const y of ageYears) COMMON_AGE.forEach((lbl, i) => ageData.push({ year: y, band: lbl, value: rolled[y][i] }));
-      const ageChart = plotFitted(themed({
-        height: 320, marginBottom: 30,
+      const ageChart = (width, height) => plotFitted(themed({
+        width, height: height || 320, marginBottom: 30,
         x: { type: 'band', label: null },
         y: { label: 'Occupied dwellings', tickFormat: v => Number(v).toLocaleString() },
         color: { domain: COMMON_AGE, range: PALETTE, legend: true },
@@ -502,20 +503,27 @@ export async function initHousing() {
     }).join('');
     return `<table class="cmhc-table"><thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table>`;
   }
-  function appendCard(title, sub, svgNode) {
+  // `build(width)` returns the plot. The card is attached first so the plot is
+  // drawn at the card's real width (PR #76): a 640px chart scaled down into a
+  // half-width card left a tall blank band above the source line.
+  function appendCard(title, sub, build) {
     const card = document.createElement('section');
-    card.className = 'chart-card';
+    card.className = 'chart-card hsk-card';
     card.innerHTML = `<header class="chart-title">${escapeHtml(title)}</header>
       <p class="chart-sub">${escapeHtml(sub)}</p>
       <div data-role="plot"></div>
       <div class="chart-caption"><span class="chart-caption-left"></span>
         <span class="chart-source">Source: StatsCan Census</span></div>
       <div class="chart-actions"><button type="button" data-role="dl-png">Download PNG</button></div>`;
-    card.querySelector('[data-role="plot"]').appendChild(svgNode);
+    const host = card.querySelector('[data-role="plot"]');
     const slug = String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const fname = `housing-stock-${slug}-${new Date().toISOString().slice(0, 10)}.png`;
     card.querySelector('[data-role="dl-png"]').onclick = () => downloadCard(card, fname);
     $charts?.appendChild(card);
+    const draw = (height = null) => host.replaceChildren(build(plotWidth(host), height));
+    draw();
+    fitPlotWidth(host, () => draw());
+    setExportRedraw(card, draw);
   }
 
   // ===========================================================================
@@ -530,8 +538,8 @@ export async function initHousing() {
     }));
     if (!data.length) return;
     const maxV = Math.max(...data.map(d => d.value));
-    const svg = plotFitted(themed({
-      height: 320, marginBottom: 42,
+    const svg = (width, height) => plotFitted(themed({
+      width, height: height || 320, marginBottom: 42,
       fx: { label: null }, x: { axis: null, label: null },
       y: { label: '% of dwellings', tickFormat: v => `${v}%`, domain: [0, maxV * 1.15] },
       color: { domain: areas.map(a => a.name), range: PALETTE, legend: true },

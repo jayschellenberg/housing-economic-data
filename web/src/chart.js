@@ -14,7 +14,8 @@
 
 import * as Plot from '@observablehq/plot';
 import { themed, fmt, PALETTE, gridMarks, frameMark, mirrorYMarks, percentTickFormat, MIRROR_Y_MARGIN,
-         plotWidth, plotHeight, fitPlotWidth, plotFitted, yearTipMarks, BAR_TIP } from './plot-theme.js';
+         plotWidth, plotHeight, fitPlotWidth, plotFitted, yearTipMarks, BAR_TIP,
+         dashPatternsFor, lineSwatchHtml } from './plot-theme.js';
 import { escapeHtml } from './escape.js';
 import { downloadCardPng, setExportRedraw } from './png-export.js';
 
@@ -133,6 +134,8 @@ export function buildChartCard(container, { series }) {
           .concat(present.filter(c => !categoryOrder.includes(c)))
       : present.sort();
     const dashedCats = dashedCategories(colorDomain, categoryOrder);
+    // Each dashed category its own pattern, in legend order (as the colours).
+    const dashOf = dashPatternsFor(colorDomain.filter(c => dashedCats.has(c)));
 
     // Sort within each category by year so the line draws in order, and
     // tag each row with the gap to the prior point in the same category
@@ -207,13 +210,13 @@ export function buildChartCard(container, { series }) {
       marks: [
         ...gridMarks(),
         ...(allowsNegative ? [Plot.ruleY([0], { stroke: '#52525b', strokeWidth: 0.8 })] : []),
-        // Two line marks rather than one, so the individual categories can be
-        // drawn dashed while the aggregate ("Total" / "All") stays solid —
-        // the reader's eye lands on the aggregate first, and the components
-        // read as its breakdown. Both marks share the colour scale, so a
-        // category keeps its colour either way.
+        // The aggregate ("Total" / "All") is one solid line mark; every other
+        // category gets a mark of its own with its own dash pattern, so the
+        // components differ by line style as well as colour (they used to
+        // share one dash and differ only by hue). All marks share the colour
+        // scale, so a category keeps its colour either way.
         ...[[lineData.filter(d => !dashedCats.has(d.category)), null],
-            [lineData.filter(d =>  dashedCats.has(d.category)), DASH]]
+            ...[...dashOf].map(([cat, dash]) => [lineData.filter(d => d.category === cat), dash])]
           .filter(([pts]) => pts.length)
           .map(([pts, dash]) => Plot.lineY(pts, {
             x: 'year',
@@ -239,7 +242,7 @@ export function buildChartCard(container, { series }) {
     const svgEl = plotFitted(spec);
 
     // Custom legend under the chart (see plotWrapWithLegend).
-    $plot.appendChild(plotWrapWithLegend(svgEl, colorDomain, dashedCats));
+    $plot.appendChild(plotWrapWithLegend(svgEl, colorDomain, { lines: true, dashOf }));
 
     lastFilename = buildFilename(series, sub);
     // Export the entire card (title + subtitle + chart + legend + caption),
@@ -264,9 +267,6 @@ export function buildChartCard(container, { series }) {
   return { render, card };
 }
 
-// Dash pattern for the individual (non-aggregate) lines.
-const DASH = '7 4';
-
 // The aggregate category of a breakdown: "Total" on the CMHC rental tabs,
 // "All" on Starts & Completions.
 const AGGREGATE_CATEGORIES = new Set(['Total', 'All']);
@@ -288,25 +288,20 @@ export function dashedCategories(colorDomain, categoryOrder = []) {
 // Build the chart + legend wrapper (shared by the line cards and the bar
 // cards). Plot's built-in legend renders horizontally above the SVG; our own
 // sits under the plot, one row when it fits, and matches the appraisal
-// template. Categories in `dashedCats` get a dashed swatch to match their
-// dashed line.
-function plotWrapWithLegend(svgEl, colorDomain, dashedCats = new Set()) {
+// template. Line cards (`lines`) get a line swatch in each series' own dash
+// pattern (`dashOf`, category → pattern; absent = solid); bar cards keep
+// square swatches.
+function plotWrapWithLegend(svgEl, colorDomain, { lines = false, dashOf = new Map() } = {}) {
   const legendEl = document.createElement('div');
   legendEl.className = 'cmhc-plot-legend';
   colorDomain.forEach((cat, i) => {
     const colour = PALETTE[i % PALETTE.length];
     const item = document.createElement('div');
     item.className = 'cmhc-plot-legend-item';
-    const isDashed = dashedCats.has(cat);
-    const swatchClass = `cmhc-plot-legend-swatch${isDashed ? ' cmhc-plot-legend-swatch-dashed' : ''}`;
-    // background-IMAGE, not the shorthand: the shorthand would reset the
-    // size/position rules that turn the gradient into a dashed line.
-    const swatchStyle = isDashed
-      ? `background-image:repeating-linear-gradient(90deg, ${colour} 0 5px, transparent 5px 9px)`
-      : `background:${colour}`;
-    item.innerHTML =
-      `<span class="${swatchClass}" style="${swatchStyle}"></span>` +
-      `<span class="cmhc-plot-legend-text"></span>`;
+    const swatch = lines
+      ? lineSwatchHtml(colour, dashOf.get(cat))
+      : `<span class="cmhc-plot-legend-swatch" style="background:${colour}"></span>`;
+    item.innerHTML = `${swatch}<span class="cmhc-plot-legend-text"></span>`;
     item.querySelector('.cmhc-plot-legend-text').textContent = cat;
     legendEl.appendChild(item);
   });

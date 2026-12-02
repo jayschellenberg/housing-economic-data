@@ -31,6 +31,15 @@
     Helvetica, Arial, sans-serif;
 }
 
+/* Placeholders: Tailwind's default (half the text colour) measured about
+   3.4:1 on white. Neutral-500 is 4.8:1. */
+@layer base {
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-neutral-500);
+  }
+}
+
 /*
  * Chart panel surface — styled to match the firm's reference appraisal
  * chart: bold dark-red title, subtitle in dark grey, framed plot area with
@@ -456,6 +465,15 @@
 .chart-card [data-role="plot"] {
   min-height: 330px;
 }
+/* Plot's own colour legend (bar charts with `legend: true`) defaults to 10px. */
+.cmhc-plot-swatches {
+  font-size: 12px;
+}
+/* Housing Stock bar charts are drawn at the card's width, so the plot sets its
+   own height; the floor only left a blank band above the source line. */
+.chart-card.hsk-card [data-role="plot"] {
+  min-height: 0;
+}
 
 .chart-card .chart-caption {
   display: flex;
@@ -657,19 +675,9 @@
   flex-shrink: 0;
 }
 
-/* A dashed series gets a dashed swatch. The repeating gradient is painted as
-   a short bar through the middle of the box rather than filling it, so it
-   reads as a dashed LINE; filling a 14px square with a 90deg gradient just
-   looked like two vertical bars. Wider than the solid swatch so more than one
-   dash fits. The inline style sets background-IMAGE (not the shorthand) so
-   these size/position rules survive. */
-.cmhc-plot-legend-swatch-dashed {
-  width: 22px;
-  border-radius: 0;
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 100% 5px;
-}
+/* Line-chart swatch (plot-theme lineSwatchHtml): the series' own stroke and
+   dash pattern. */
+.cmhc-plot-legend-line { flex-shrink: 0; display: block; }
 
 .cmhc-plot-legend-text {
   word-break: break-word;
@@ -700,7 +708,7 @@
   margin-top: 2px;
   padding-top: 4px;
   border-top: 1px solid var(--color-neutral-200);
-  font-size: 10.5px;
+  font-size: 12px;
   line-height: 1.3;
   color: var(--color-neutral-500);
 }
@@ -838,7 +846,7 @@
   flex-wrap: wrap;
   gap: 8px 14px;
   margin-top: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--color-neutral-700);
 }
 .cmhc-latest-chip {
@@ -1058,7 +1066,7 @@
 .cmhc-sources a { color: var(--color-neutral-800); text-decoration: underline; }
 .cmhc-sources-detail {
   color: var(--color-neutral-500);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 /* KPI delta chip strip. */
@@ -1069,7 +1077,7 @@
   flex-wrap: wrap;
 }
 .cmhc-kpi-delta {
-  font-size: 10.5px;
+  font-size: 12px;
   padding: 1px 5px;
   border-radius: 3px;
   background: var(--color-neutral-100);
@@ -1079,8 +1087,9 @@
   gap: 2px;
   line-height: 1.4;
 }
+/* Neutral-500 fell to 4.0:1 on the red chip; neutral-600 clears 4.5 on all three. */
 .cmhc-kpi-delta-window {
-  color: var(--color-neutral-500);
+  color: var(--color-neutral-600);
 }
 .cmhc-kpi-delta.favourable   { background: #dcfce7; color: #166534; }
 .cmhc-kpi-delta.unfavourable { background: #fee2e2; color: #991b1b; }
