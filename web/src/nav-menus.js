@@ -152,21 +152,69 @@ function measureNameWidths() {
       bar.appendChild(el);
       entry = { el };
       SPACERS.set(bar, entry);
+      // Whether the spacer wraps alone depends on the bar's width: re-check on
+      // a resize, and when a hidden bar is shown (it measured nothing before).
+      if (typeof ResizeObserver === 'function') {
+        let lastW = -1;
+        new ResizeObserver(() => {
+          const w = Math.round(bar.clientWidth);
+          if (w === lastW) return;
+          lastW = w;
+          sizeSpacers();
+        }).observe(bar);
+      }
     }
     entry.widest = widest;
   }
   sizeSpacers();
 }
 
+/*
+ * In a band of widths (about 1210-1270px for the Housing bar) every tab fits
+ * on one row but the spacer does not: it wraps alone, leaving an empty row
+ * under the tabs. There the bar goes "compact": open menus keep their group
+ * name ("Rental ▾") instead of showing the tab's name, so nothing grows and no
+ * spacer is needed. The trigger's aria-label and title still name the tab.
+ * Whether to go compact is decided in the compact layout itself (no tab name
+ * showing), so it is the same on every tab and the bar keeps one height as
+ * you change tabs.
+ */
+function spacerAlone(bar, el) {
+  const others = [...bar.children].filter((c) => c !== el && c.getClientRects().length);
+  return others.length > 0 && el.offsetTop > Math.max(...others.map((c) => c.offsetTop));
+}
+
 function sizeSpacers() {
   for (const [bar, { el, widest }] of SPACERS) {
     const gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
     const active = menus.find((m) => m.bar === bar && m.root.classList.contains('cmhc-menu-active'));
-    const showing = active ? (GROWTH.get(active)?.get(active.current.textContent) ?? 0) : 0;
     // The spacer's own flex gap counts too; at zero it is removed from the row.
-    const w = widest - showing - gap;
-    el.hidden = w <= 0;
-    el.style.width = `${Math.max(0, w)}px`;
+    const size = (w) => {
+      el.hidden = w <= 0;
+      el.style.width = `${Math.max(0, w)}px`;
+    };
+    const showing = active ? (GROWTH.get(active)?.get(active.current.textContent) ?? 0) : 0;
+    if (!bar.getClientRects().length) {           // hidden: measured when shown
+      bar.classList.remove('cmhc-menubar-compact');
+      size(widest - showing - gap);
+      continue;
+    }
+    // Measure with every menu on its group name and the full spacer.
+    bar.classList.add('cmhc-menubar-compact');
+    size(widest - gap);
+    if (!el.hidden && spacerAlone(bar, el)) {
+      size(0);
+      continue;
+    }
+    const height = bar.offsetHeight;
+    bar.classList.remove('cmhc-menubar-compact');
+    size(widest - showing - gap);
+    // Flex wrapping is not exactly additive: at a few narrow widths a long
+    // name pushes a tab onto an extra row. Keep the group name there.
+    if (bar.offsetHeight > height) {
+      bar.classList.add('cmhc-menubar-compact');
+      size(widest - gap);
+    }
   }
 }
 

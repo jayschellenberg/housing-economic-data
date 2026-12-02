@@ -151,6 +151,9 @@
    the trigger's aria-label ("Rental, Secondary Rental"; nav-menus.js). */
 .cmhc-menu-active .cmhc-menu-label { display: none; }
 .cmhc-menu-active .cmhc-menu-current { font-weight: 600; color: inherit; }
+/* Compact bar (nav-menus.js): the open menu keeps its group name. */
+.cmhc-menubar-compact .cmhc-menu-active .cmhc-menu-label { display: inline; font-weight: 600; }
+.cmhc-menubar-compact .cmhc-menu-current { display: none; }
 
 .cmhc-menu-panel {
   position: absolute;
@@ -469,9 +472,11 @@
 .cmhc-plot-swatches {
   font-size: 12px;
 }
-/* Housing Stock bar charts are drawn at the card's width, so the plot sets its
-   own height; the floor only left a blank band above the source line. */
-.chart-card.hsk-card [data-role="plot"] {
+/* Housing Stock and Affordability bar charts are drawn at the card's width, so
+   the plot sets its own height; the floor only left a blank band above the
+   source line. */
+.chart-card.hsk-card [data-role="plot"],
+.chart-card.aff-card [data-role="plot"] {
   min-height: 0;
 }
 
@@ -802,12 +807,12 @@
   line-height: 1.1;
 }
 .cmhc-kpi-meta {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--color-neutral-500);
   margin-top: 3px;
 }
 .cmhc-kpi-source {
-  font-size: 10px;
+  font-size: 12px;
   color: var(--color-neutral-500);
   margin-top: 6px;
   padding-top: 5px;
