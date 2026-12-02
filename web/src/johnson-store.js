@@ -98,11 +98,15 @@ export async function pickDirectory() {
   const picked = await window.showDirectoryPicker({ id: 'johnson-report', mode: 'read' });
   const handle = await resolveAppFolder(picked, ['JohnsonReport']);
   await putMeta('dirHandle', handle);
+  await putMeta('disconnected', false);
   return handle;
 }
 
 export const getSavedDirectory = () => getMeta('dirHandle');
-export const saveDirectory = (handle) => putMeta('dirHandle', handle);
+export const saveDirectory = async (handle) => { await putMeta('dirHandle', handle); await putMeta('disconnected', false); };
+/** Disconnect that sticks: see local-folder-store.js disconnect(). */
+export async function disconnect() { await clearJohnson(); await putMeta('disconnected', true); }
+export const isDisconnected = async () => Boolean(await getMeta('disconnected'));
 
 /**
  * 'granted' | 'prompt' | 'denied' | 'none'. Chrome drops a saved handle back

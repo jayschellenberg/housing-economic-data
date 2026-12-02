@@ -27,11 +27,9 @@ import {
   filterRecords, summarize, sameProperty, priceOf, sortRecords, expenseRatio,
   noiOf, capOf, egimOf, lookupAddressText, NO_CLUSTER,
 } from './apartment-comps-data.js';
-import {
-  storeAvailable, fsAccessSupported, pickDirectory, getSavedDirectory, directoryPermission,
-  importFromDirectory, importFromFileList, checkForUpdates, getData, getManifest, clearApartmentComps,
-} from './apartment-comps-store.js';
+import * as store from './apartment-comps-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { createFolderPanel } from './folder-panel.js';
 
 const PREF_KEY = 'aptcomps.v1';
 const MISSING = '**';
@@ -58,11 +56,6 @@ export async function initApartmentComps() {
   const $status = $('ac-folder-status');
   if (!$status) return;
   ui = {
-    $status,
-    $error: $('ac-folder-error'),
-    $pick: $('ac-pick-folder'), $pickFallback: $('ac-pick-fallback'),
-    $rescan: $('ac-rescan'), $clear: $('ac-clear'),
-    $folderToggle: $('ac-folder-toggle'), $folderBody: $('ac-folder-body'),
     $empty: $('ac-empty'), $about: $('ac-about'),
     $summaryWrap: $('ac-summary-wrap'), $summary: $('ac-summary'), $summaryNote: $('ac-summary-note'),
     $tableWrap: $('ac-table-wrap'), $table: $('ac-table'), $count: $('ac-count'),
@@ -72,118 +65,37 @@ export async function initApartmentComps() {
     data: null, records: [], open: new Set(), shown: PAGE,
     prefs: loadPrefs(),
   };
-  if (!storeAvailable()) {
-    showError('This browser cannot store the comparables locally (IndexedDB is unavailable).');
+  if (!store.storeAvailable()) {
+    const $error = $('ac-folder-error');
+    $error.textContent = 'This browser cannot store the comparables locally (IndexedDB is unavailable).';
+    $error.hidden = false;
     return;
   }
-  wireFolder();
+  ui.panel = createFolderPanel({
+    prefix: 'ac', store, what: 'apartment comparables data', folder: 'ApartmentComps',
+    describe: (m) => {
+      const built = m.built_at ? new Date(m.built_at).toLocaleString('en-CA') : 'unknown';
+      const docs = m.documents != null ? `, ${m.documents} documents (${m.checked || 0} checked)` : '';
+      return `${fInt(m.db)} database rows${docs}; built ${built}`;
+    },
+    reload: loadFromStore,
+  });
   wireFilters();
-  await loadFromStore();
-  onSourcesUpdated(['aptcomps'], async () => { await loadFromStore(); await maybeAutoRefresh(); });
-  await maybeAutoRefresh();
+  await ui.panel.refresh();
+  onSourcesUpdated(['aptcomps'], () => ui.panel.refresh());
+  await ui.panel.autoRefresh();
 }
 
-function showError(msg) {
-  ui.$error.textContent = msg || '';
-  ui.$error.hidden = !msg;
-}
-function setStatus(text) { ui.$status.textContent = text; }
+const showError = (msg) => ui.panel?.showError(msg);
 
 // --- Folder ------------------------------------------------------------------
 
-function wireFolder() {
-  const { $pick, $pickFallback, $rescan, $clear } = ui;
-  if (fsAccessSupported()) {
-    $pick.hidden = false; $pickFallback.hidden = true;
-    $pick.addEventListener('click', async () => {
-      showError('');
-      try { await runImport(await pickDirectory(), { force: true }); }
-      catch (err) { if (err?.name !== 'AbortError') showError(err?.message || String(err)); }
-    });
-    $rescan.addEventListener('click', async () => {
-      showError('');
-      const handle = await getSavedDirectory();
-      if (!handle) { showError('No folder is saved yet — choose the ApartmentComps folder first.'); return; }
-      if ((await directoryPermission(handle, { request: true })) !== 'granted') { showError('Access to the saved folder was not granted.'); return; }
-      try { await runImport(handle, { force: true }); } catch (err) { showError(err?.message || String(err)); }
-    });
-  } else {
-    $pick.hidden = true; $pickFallback.hidden = false; $rescan.hidden = true;
-    $pickFallback.addEventListener('change', async () => {
-      showError('');
-      try {
-        setStatus('Reading…');
-        const summary = await importFromFileList($pickFallback.files);
-        await loadFromStore();
-        setStatus(summaryText(summary));
-      } catch (err) { showError(err?.message || String(err)); }
-      finally { $pickFallback.value = ''; }
-    });
-  }
-  $clear.addEventListener('click', async () => {
-    await clearApartmentComps();
-    ui.data = null;
-    ui.records = [];
-    render();
-    setStatus(noDataText());
-    $clear.hidden = true;
-  });
-  ui.$folderToggle.addEventListener('click', () => {
-    ui.prefs = savePrefs({ folderCollapsed: !ui.prefs.folderCollapsed });
-    renderFolderBody();
-  });
-}
-
-async function runImport(handle, { force = false } = {}) {
-  setStatus('Reading folder…');
-  const summary = await importFromDirectory(handle, { force });
-  await loadFromStore();
-  setStatus(summaryText(summary));
-}
-
-function summaryText(s) {
-  if (!s) return noDataText();
-  const built = s.built_at ? new Date(s.built_at).toLocaleString('en-CA') : 'unknown';
-  const docs = s.documents != null ? `, ${s.documents} documents (${s.checked || 0} checked)` : '';
-  return `${fInt(s.db)} database rows${docs}; built ${built}; held in this browser only` +
-    (s.no_handle ? '. Re-pick the folder to load an update.' : ', and the folder is re-checked each visit.');
-}
-function noDataText() {
-  return 'No apartment comparables are published with this site. Choose the firm\'s ApartmentComps folder ' +
-    '(written by apartment-comps-rebuild.bat). The data stays in this browser — it is not uploaded.';
-}
-
 async function loadFromStore() {
-  ui.data = (await getData()) || null;
+  ui.data = (await store.getData()) || null;
   ui.records = ui.data?.records || [];
   await placeInClusters(ui.records);
-  ui.$clear.hidden = !ui.data;
-  setStatus(ui.data ? summaryText(await getManifest()) : noDataText());
   render();
-}
-
-async function maybeAutoRefresh() {
-  if (!fsAccessSupported()) return;
-  const handle = await getSavedDirectory();
-  if (!handle) return;
-  const perm = await directoryPermission(handle);
-  if (perm === 'granted') {
-    const upd = await checkForUpdates(handle);
-    if (upd?.changed) { try { await runImport(handle); } catch (err) { showError(err?.message || String(err)); } }
-    return;
-  }
-  if (perm === 'prompt') {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'text-xs underline text-accent-600 ml-1';
-    btn.textContent = ui.data ? 'Check the saved folder for an update' : 'Re-open the saved folder';
-    btn.addEventListener('click', async () => {
-      btn.remove();
-      if ((await directoryPermission(handle, { request: true })) !== 'granted') { showError('Access to the saved folder was not granted.'); return; }
-      try { await runImport(handle); } catch (err) { showError(err?.message || String(err)); }
-    });
-    ui.$status.appendChild(btn);
-  }
+  return !!ui.data;
 }
 
 /**
@@ -214,14 +126,6 @@ async function placeInClusters(records) {
       r.community = hit.communityArea;
     }
   }
-}
-
-function renderFolderBody() {
-  const collapsed = !!ui.data && !!ui.prefs.folderCollapsed;
-  ui.$folderBody.hidden = collapsed;
-  ui.$folderToggle.hidden = !ui.data;
-  ui.$folderToggle.textContent = collapsed ? 'Show' : 'Hide';
-  ui.$folderToggle.setAttribute('aria-expanded', String(!collapsed));
 }
 
 // --- Filters -----------------------------------------------------------------
@@ -277,7 +181,7 @@ function wireFilters() {
   // Clear every filter; the display choices (metric, sort, folder panel) stay.
   $('ac-reset').addEventListener('click', () => {
     const p = prefs();
-    const keep = { folderCollapsed: ui.prefs.folderCollapsed, mode: p.mode, sort: p.sort, dir: p.dir };
+    const keep = { mode: p.mode, sort: p.sort, dir: p.dir };
     setPref(PREF_KEY, keep);
     ui.prefs = keep;
     ui.shown = PAGE;
@@ -388,7 +292,6 @@ function currentFilter() {
 // --- Rendering ---------------------------------------------------------------
 
 function render() {
-  renderFolderBody();
   const has = ui.records.length > 0;
   ui.$empty.hidden = has;
   ui.$about.hidden = !has;

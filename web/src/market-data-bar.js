@@ -16,7 +16,7 @@ import {
 // The tab buttons each source feeds. Cap Rates vs Interest reads the Cap
 // Rates store; Rent Comparison only re-reads the Yardi / Rentals.ca stores, so
 // it is not flagged.
-const SOURCE_TABS = { caprates: ['caprates', 'capvsint'] };
+const SOURCE_TABS = { caprates: ['caprates', 'capvsint'], brokerage: ['brokerage', 'newmark'] };
 const tabsOf = (id) => SOURCE_TABS[id] || [id];
 const DASHBOARDS = new Set(['rental', 'commercial']);
 
@@ -26,6 +26,7 @@ const STATUS_TEXT = {
   'not-shared': 'not found — not shared with you',
   'locked': 'waiting for Allow',
   'error': 'could not be read',
+  'disconnected': 'disconnected on that tab (choose a folder there to reconnect)',
 };
 
 let ui = null;
@@ -47,8 +48,8 @@ export function initMarketDataBar() {
     $list: document.getElementById('md-list'),
     $folders: document.getElementById('md-folders'),
   };
-  ui.$connect.addEventListener('click', () => run(async () => { await connectFolder(); return syncSources(); }));
-  ui.$add.addEventListener('click', () => run(async () => { await connectFolder(); return syncSources(); }));
+  ui.$connect.addEventListener('click', () => run(async () => { await connectFolder(); return syncSources({ reconnect: true }); }));
+  ui.$add.addEventListener('click', () => run(async () => { await connectFolder(); return syncSources({ reconnect: true }); }));
   ui.$allow.addEventListener('click', () => run(() => syncSources({ request: true })));
   ui.$forget.addEventListener('click', async () => {
     const ok = window.confirm('Forget the connected AppMarketData folder in this browser? '

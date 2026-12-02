@@ -23,11 +23,9 @@ import {
   currencyVerdict, currencyMessage, currencyQueryUrl, zoneShortName, zoneDescription, verifyApplies, muniPickerLabel, pendingChip,
   rowConfidence, worstConfidence, paragraphConfidence, CONF_LEGEND,
 } from './zoning-data.js';
-import {
-  storeAvailable, fsAccessSupported, pickDirectory, getSavedDirectory, directoryPermission,
-  importFromDirectory, importFromFileList, checkForUpdates, getData, getManifest, clearZoning,
-} from './zoning-store.js';
+import * as store from './zoning-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { createFolderPanel } from './folder-panel.js';
 
 const PREF_KEY = 'zoning.v1';
 const CURRENCY_TIMEOUT_MS = 8000;
@@ -50,14 +48,7 @@ export async function initZoning() {
   const $main = document.getElementById('zn-content');
   if (!$status || !$main) return;
   ui = {
-    $status, $main,
-    $error: document.getElementById('zn-folder-error'),
-    $pick: document.getElementById('zn-pick-folder'),
-    $pickFallback: document.getElementById('zn-pick-fallback'),
-    $rescan: document.getElementById('zn-rescan'),
-    $clear: document.getElementById('zn-clear'),
-    $folderToggle: document.getElementById('zn-folder-toggle'),
-    $folderBody: document.getElementById('zn-folder-body'),
+    $main,
     $muni: document.getElementById('zn-muni'),
     $zone: document.getElementById('zn-zone'),
     $uses: document.getElementById('zn-use-toggles'),
@@ -71,66 +62,34 @@ export async function initZoning() {
     prefs: loadPrefs(),
     edited: false,
   };
-  if (!storeAvailable()) {
-    showError('This browser cannot store the zoning data locally (IndexedDB is unavailable).');
+  if (!store.storeAvailable()) {
+    const $error = document.getElementById('zn-folder-error');
+    if ($error) {
+      $error.textContent = 'This browser cannot store the zoning data locally (IndexedDB is unavailable).';
+      $error.hidden = false;
+    }
     return;
   }
+  ui.panel = createFolderPanel({
+    prefix: 'zn', store, what: 'zoning data', folder: 'Zoning',
+    describe: (m) => {
+      const when = m.imported_at ? new Date(m.imported_at).toLocaleString('en-CA') : '';
+      return `${m.municipalities} municipalities, ${m.zones} zones, read ${when}`;
+    },
+    reload: loadFromStore,
+  });
   wireControls();
-  await loadFromStore();
+  await ui.panel.refresh();
   // Refill when the Local Data strip loads this tab from AppMarketData.
-  onSourcesUpdated(['zoning'], async () => { await loadFromStore(); await maybeAutoRefresh(); });
-  await maybeAutoRefresh();
+  onSourcesUpdated(['zoning'], () => ui.panel.refresh());
+  await ui.panel.autoRefresh();
 }
 
-function showError(msg) {
-  ui.$error.textContent = msg || '';
-  ui.$error.hidden = !msg;
-}
-function setStatus(text) { ui.$status.textContent = text; }
+const showError = (msg) => ui.panel?.showError(msg);
 
-// --- Folder ------------------------------------------------------------------
+// --- Controls ----------------------------------------------------------------
 
 function wireControls() {
-  const { $pick, $pickFallback, $rescan, $clear } = ui;
-  if (fsAccessSupported()) {
-    $pick.hidden = false; $pickFallback.hidden = true;
-    $pick.addEventListener('click', async () => {
-      showError('');
-      try { await runImport(await pickDirectory(), { force: true }); }
-      catch (err) { if (err?.name !== 'AbortError') showError(err?.message || String(err)); }
-    });
-    $rescan.addEventListener('click', async () => {
-      showError('');
-      const handle = await getSavedDirectory();
-      if (!handle) { showError('No folder is saved yet — choose the Zoning folder first.'); return; }
-      if ((await directoryPermission(handle, { request: true })) !== 'granted') { showError('Access to the saved folder was not granted.'); return; }
-      try { await runImport(handle, { force: true }); } catch (err) { showError(err?.message || String(err)); }
-    });
-  } else {
-    $pick.hidden = true; $pickFallback.hidden = false; $rescan.hidden = true;
-    $pickFallback.addEventListener('change', async () => {
-      showError('');
-      try {
-        setStatus('Reading…');
-        const summary = await importFromFileList($pickFallback.files);
-        await loadFromStore();
-        setStatus(summaryText(summary));
-      } catch (err) { showError(err?.message || String(err)); }
-      finally { $pickFallback.value = ''; }
-    });
-  }
-  $clear.addEventListener('click', async () => {
-    await clearZoning();
-    ui.data = null;
-    liveCurrency.clear();
-    renderAll();
-    setStatus(noDataText());
-    $clear.hidden = true;
-  });
-  ui.$folderToggle.addEventListener('click', () => {
-    ui.prefs = savePrefs({ folderCollapsed: !ui.prefs.folderCollapsed });
-    renderFolderBody();
-  });
   ui.$muni.addEventListener('change', () => {
     ui.prefs = savePrefs({ muni: ui.$muni.value, zone: null });
     renderZonePicker(); renderZone();
@@ -145,54 +104,11 @@ function wireControls() {
   document.getElementById('zn-cond-none').addEventListener('click', () => setSelectedCond([]));
 }
 
-async function runImport(handle, { force = false } = {}) {
-  setStatus('Reading folder…');
-  const summary = await importFromDirectory(handle, { force });
-  await loadFromStore();
-  setStatus(summaryText(summary));
-}
-
-function summaryText(s) {
-  if (!s) return noDataText();
-  const when = s.imported_at ? new Date(s.imported_at).toLocaleString('en-CA') : '';
-  return `${s.municipalities} municipalities, ${s.zones} zones, read ${when}. ` +
-    (s.no_handle ? 'Held in this browser only; re-pick the folder to load an update.'
-                 : 'Held in this browser only; the folder is re-checked each visit.');
-}
-function noDataText() {
-  return 'No zoning data is published with this site. Choose the shared Zoning folder ' +
-    '(AppMarketData\\Zoning). The data stays in this browser — it is not uploaded.';
-}
-
 async function loadFromStore() {
-  ui.data = (await getData()) || null;
-  ui.$clear.hidden = !ui.data;
-  setStatus(ui.data ? summaryText(await getManifest()) : noDataText());
+  ui.data = (await store.getData()) || null;
+  if (!ui.data) liveCurrency.clear();
   renderAll();
-}
-
-async function maybeAutoRefresh() {
-  if (!fsAccessSupported()) return;
-  const handle = await getSavedDirectory();
-  if (!handle) return;
-  const perm = await directoryPermission(handle);
-  if (perm === 'granted') {
-    const upd = await checkForUpdates(handle);
-    if (upd?.changed) { try { await runImport(handle); } catch (err) { showError(err?.message || String(err)); } }
-    return;
-  }
-  if (perm === 'prompt') {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'text-xs underline text-accent-600 ml-1';
-    btn.textContent = ui.data ? 'Check the saved folder for an update' : 'Re-open the saved folder';
-    btn.addEventListener('click', async () => {
-      btn.remove();
-      if ((await directoryPermission(handle, { request: true })) !== 'granted') { showError('Access to the saved folder was not granted.'); return; }
-      try { await runImport(handle); } catch (err) { showError(err?.message || String(err)); }
-    });
-    ui.$status.appendChild(btn);
-  }
+  return !!ui.data;
 }
 
 // --- Selection ---------------------------------------------------------------
@@ -229,19 +145,9 @@ function setSelectedCond(list) {
 // --- Rendering ---------------------------------------------------------------
 
 function renderAll() {
-  renderFolderBody();
   renderMuniPicker();
   renderZonePicker();
   renderZone();
-}
-
-function renderFolderBody() {
-  const collapsible = !!ui.data;
-  const collapsed = collapsible && !!ui.prefs.folderCollapsed;
-  ui.$folderToggle.hidden = !collapsible;
-  ui.$folderToggle.textContent = collapsed ? 'Show' : 'Hide';
-  ui.$folderToggle.setAttribute('aria-expanded', String(!collapsed));
-  ui.$folderBody.hidden = collapsed;
 }
 
 function renderMuniPicker() {

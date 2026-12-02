@@ -104,11 +104,20 @@ export function createFolderStore({ dbName, pickerId, stores = ['files'], appPat
       const picked = await window.showDirectoryPicker({ id: pickerId, mode: 'read' });
       const handle = appPath ? await resolveAppFolder(picked, appPath) : picked;
       await api.putMeta('dirHandle', handle);
+      await api.putMeta('disconnected', false);
       return handle;
     },
     getSavedDirectory: () => api.getMeta('dirHandle'),
     /** Remember a folder found for this tab elsewhere (market-data.js). */
-    saveDirectory: (handle) => api.putMeta('dirHandle', handle),
+    saveDirectory: async (handle) => { await api.putMeta('dirHandle', handle); await api.putMeta('disconnected', false); },
+    /**
+     * The tab's Disconnect: forget the data and the folder, and remember that
+     * the viewer chose to, so the AppMarketData strip does not refill the tab
+     * on the next focus. Choosing a folder again (here or "Connect" on the
+     * strip) clears it.
+     */
+    async disconnect() { await api.clear(); await api.putMeta('disconnected', true); },
+    isDisconnected: async () => Boolean(await api.getMeta('disconnected')),
     directoryPermission,
   };
   return api;

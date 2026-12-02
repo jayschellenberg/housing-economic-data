@@ -22,10 +22,8 @@ import {
   years, changeCardInput, regionCardInput, regionChangeCardInput, regionTableRows, changeTable, narrativesFor, narrativeYears,
   markRegions, fmtMoney, fmtPct, fmtRange, filterRegions, regionNames, summaryRows,
 } from './fcc-data.js';
-import {
-  storeAvailable, fsAccessSupported, pickDirectory, getSavedDirectory, directoryPermission,
-  importFromDirectory, importFromFileList, checkForUpdates, getData, getManifest, clearFcc,
-} from './fcc-store.js';
+import * as store from './fcc-store.js';
+import { createFolderPanel } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
 
 const PREF_KEY = 'fcc.v1';
@@ -49,18 +47,10 @@ function savePrefs(patch) {
 // --- Init --------------------------------------------------------------------
 
 export async function initFcc() {
-  const $status = document.getElementById('fc-folder-status');
   const $grid = document.getElementById('fc-chart-grid');
-  if (!$status || !$grid) return;
+  if (!$grid) return;
   ui = {
-    $status, $grid,
-    $error: document.getElementById('fc-folder-error'),
-    $pick: document.getElementById('fc-pick-folder'),
-    $pickFallback: document.getElementById('fc-pick-fallback'),
-    $rescan: document.getElementById('fc-rescan'),
-    $clear: document.getElementById('fc-clear'),
-    $folderToggle: document.getElementById('fc-folder-toggle'),
-    $folderBody: document.getElementById('fc-folder-body'),
+    $grid,
     $prov: document.getElementById('fc-prov'),
     $year: document.getElementById('fc-year'),
     $yearFrom: document.getElementById('fc-year-from'),
@@ -81,68 +71,34 @@ export async function initFcc() {
     rIdx: new Map(),
     cards: new Map(),
     prefs: loadPrefs(),
+    panel: null,
   };
-  if (!storeAvailable()) {
-    showError('This browser cannot store the FCC data locally (IndexedDB is unavailable).');
+  if (!store.storeAvailable()) {
+    const $error = document.getElementById('fc-folder-error');
+    if ($error) {
+      $error.textContent = 'This browser cannot store the FCC data locally (IndexedDB is unavailable).';
+      $error.hidden = false;
+    }
     return;
   }
+  // Data folder section: choose / reload / disconnect / hide, shared by every Local Data tab.
+  ui.panel = createFolderPanel({
+    prefix: 'fc', store, what: 'FCC farmland data', folder: 'FCCFarmland',
+    describe: (s) => {
+      const when = s.imported_at ? new Date(s.imported_at).toLocaleString('en-CA') : '';
+      const span = s.first && s.last ? `${s.first} to ${s.last}` : '';
+      return `${s.reports} reports (${span}), read ${when}`;
+    },
+    reload: loadFromStore,
+  });
   wireControls();
-  await loadFromStore();
+  await ui.panel.refresh();
   // Refill when the Local Data strip loads this tab from AppMarketData.
-  onSourcesUpdated(['fcc'], async () => { await loadFromStore(); await maybeAutoRefresh(); });
-  await maybeAutoRefresh();
+  onSourcesUpdated(['fcc'], () => ui.panel.refresh());
+  await ui.panel.autoRefresh();
 }
-
-function showError(msg) {
-  ui.$error.textContent = msg || '';
-  ui.$error.hidden = !msg;
-}
-function setStatus(text) { ui.$status.textContent = text; }
-
-// --- Folder ------------------------------------------------------------------
 
 function wireControls() {
-  const { $pick, $pickFallback, $rescan, $clear } = ui;
-  if (fsAccessSupported()) {
-    $pick.hidden = false; $pickFallback.hidden = true;
-    $pick.addEventListener('click', async () => {
-      showError('');
-      try { await runImport(await pickDirectory(), { force: true }); }
-      catch (err) { if (err?.name !== 'AbortError') showError(err?.message || String(err)); }
-    });
-    $rescan.addEventListener('click', async () => {
-      showError('');
-      const handle = await getSavedDirectory();
-      if (!handle) { showError('No folder is saved yet — choose the FCCFarmland folder first.'); return; }
-      if ((await directoryPermission(handle, { request: true })) !== 'granted') { showError('Access to the saved folder was not granted.'); return; }
-      try { await runImport(handle, { force: true }); } catch (err) { showError(err?.message || String(err)); }
-    });
-  } else {
-    $pick.hidden = true; $pickFallback.hidden = false; $rescan.hidden = true;
-    $pickFallback.addEventListener('change', async () => {
-      showError('');
-      try {
-        setStatus('Reading…');
-        const summary = await importFromFileList($pickFallback.files);
-        await loadFromStore();
-        setStatus(summaryText(summary));
-      } catch (err) { showError(err?.message || String(err)); }
-      finally { $pickFallback.value = ''; }
-    });
-  }
-  $clear.addEventListener('click', async () => {
-    await clearFcc();
-    ui.data = null;
-    ui.cIdx = new Map();
-    ui.rIdx = new Map();
-    renderAll();
-    setStatus(noDataText());
-    $clear.hidden = true;
-  });
-  ui.$folderToggle.addEventListener('click', () => {
-    ui.prefs = savePrefs({ folderCollapsed: !ui.prefs.folderCollapsed });
-    renderFolderBody();
-  });
   ui.$prov.addEventListener('change', () => { ui.prefs = savePrefs({ prov: ui.$prov.value }); renderRegionToggles(); renderCharts(); });
   ui.$year.addEventListener('change', () => { ui.prefs = savePrefs({ year: Number(ui.$year.value) || null }); renderRegionToggles(); renderCharts(); });
   ui.$yearFrom.addEventListener('change', () => { ui.prefs = savePrefs({ yearFrom: Number(ui.$yearFrom.value) || null }); renderCharts(); });
@@ -158,80 +114,27 @@ function wireControls() {
   }
   ui.$xlsx?.addEventListener('click', () => exportData().catch(err => {
     console.error('[fcc excel]', err);
-    showError('Excel export failed: ' + (err?.message || err));
+    ui.panel.showError('Excel export failed: ' + (err?.message || err));
   }));
 }
 
-async function runImport(handle, { force = false } = {}) {
-  setStatus('Reading folder…');
-  const summary = await importFromDirectory(handle, { force });
-  await loadFromStore();
-  setStatus(summaryText(summary));
-}
-
-function summaryText(s) {
-  if (!s) return noDataText();
-  const when = s.imported_at ? new Date(s.imported_at).toLocaleString('en-CA') : '';
-  const span = s.first && s.last ? `${s.first} to ${s.last}` : '';
-  return `${s.reports} reports (${span}), read ${when}; ` +
-    (s.no_handle ? 'held in this browser only. Re-pick the folder to load an update.'
-                 : 'held in this browser only. The folder is re-checked each visit.');
-}
-function noDataText() {
-  return 'No FCC data is published with this site. Choose the firm\'s FCCFarmland folder ' +
-    '(published by FCC-Farmland\\ingest\\run.bat). The data stays in this browser — it is not uploaded.';
-}
-
+/** Re-read the store and redraw; true when data is held. */
 async function loadFromStore() {
-  ui.data = (await getData()) || null;
+  ui.data = (await store.getData()) || null;
   ui.cIdx = changeIndex(ui.data);
   ui.rIdx = regionIndex(ui.data);
-  ui.$clear.hidden = !ui.data;
-  setStatus(ui.data ? summaryText(await getManifest()) : noDataText());
   renderAll();
-}
-
-async function maybeAutoRefresh() {
-  if (!fsAccessSupported()) return;
-  const handle = await getSavedDirectory();
-  if (!handle) return;
-  const perm = await directoryPermission(handle);
-  if (perm === 'granted') {
-    const upd = await checkForUpdates(handle);
-    if (upd?.changed) { try { await runImport(handle); } catch (err) { showError(err?.message || String(err)); } }
-    return;
-  }
-  if (perm === 'prompt') {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'text-xs underline text-accent-600 ml-1';
-    btn.textContent = ui.data ? 'Check the saved folder for an update' : 'Re-open the saved folder';
-    btn.addEventListener('click', async () => {
-      btn.remove();
-      if ((await directoryPermission(handle, { request: true })) !== 'granted') { showError('Access to the saved folder was not granted.'); return; }
-      try { await runImport(handle); } catch (err) { showError(err?.message || String(err)); }
-    });
-    ui.$status.appendChild(btn);
-  }
+  return !!ui.data;
 }
 
 // --- Sidebar -----------------------------------------------------------------
 
 function renderAll() {
-  renderFolderBody();
   renderProvPicker();
   renderYearPickers();
   renderRegionToggles();
   renderSectionToggles();
   renderCharts();
-}
-
-function renderFolderBody() {
-  const collapsed = !!ui.data && !!ui.prefs.folderCollapsed;
-  ui.$folderBody.hidden = collapsed;
-  ui.$folderToggle.hidden = !ui.data;
-  ui.$folderToggle.textContent = collapsed ? 'Show' : 'Hide';
-  ui.$folderToggle.setAttribute('aria-expanded', String(!collapsed));
 }
 
 function selectedProv() {

@@ -191,8 +191,15 @@ export async function rootsPermission({ request = false } = {}) {
  *   'not-shared'  no connected folder holds it
  *   'locked'      a connected folder still needs "Allow" this visit
  *   'error'       found, but the import failed (`message` says why)
+ *   'disconnected' the viewer pressed Disconnect on the tab
  */
-export async function syncSource(src, roots, { anyLocked = false } = {}) {
+export async function syncSource(src, roots, { anyLocked = false, reconnect = false } = {}) {
+  // A tab the viewer disconnected stays empty until a folder is chosen again
+  // on it, or the viewer clicks Connect / Add on the strip (`reconnect`).
+  if (!reconnect) {
+    const st = await src.load();
+    if (await st.isDisconnected?.()) return { status: 'disconnected' };
+  }
   let sub = null;
   for (const r of roots) {
     try { sub = await findSourceFolder(r, src.folder); } catch { sub = null; }
@@ -269,7 +276,7 @@ export async function sourceIsStale(id) {
  * `request` asks Chrome for access (needs a user gesture).
  * @returns {Promise<{ permission: string, sources: Array<{id,label,folder,status,message?}> }>}
  */
-export async function syncSources({ request = false } = {}) {
+export async function syncSources({ request = false, reconnect = false } = {}) {
   const permission = await rootsPermission({ request });
   const all = await getRoots();
   const open = [];
@@ -281,7 +288,7 @@ export async function syncSources({ request = false } = {}) {
   const touched = [];
   for (const src of SOURCES) {
     let res;
-    try { res = await syncSource(src, open, { anyLocked }); }
+    try { res = await syncSource(src, open, { anyLocked, reconnect }); }
     catch (err) { res = { status: 'error', message: err?.message || String(err) }; }
     if (res.imported) imported.push(src.id);
     if (res.imported || res.newFolder) touched.push(src.id);

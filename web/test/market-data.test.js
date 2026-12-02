@@ -88,6 +88,18 @@ const src = (store, folder = 'CapRates') => ({
 });
 
 describe('syncSource', () => {
+  it('leaves a tab the viewer disconnected empty, until Connect is clicked', async () => {
+    const store = { ...fakeStore(), disconnected: true };
+    store.isDisconnected = async () => store.disconnected;
+    store.saveDirectory = async (h) => { store.saved = h; };
+    store.importFromDirectory = async (h) => { store.imported = (store.imported || 0) + 1; store.data = { from: h.name }; };
+    // the strip's refresh on window focus: nothing refilled
+    expect(await syncSource(src(store), [amd])).toEqual({ status: 'disconnected' });
+    expect(store.imported || 0).toBe(0);
+    expect(store.saved).toBe(null);
+    // the viewer clicks Connect / Add on the strip
+    expect(await syncSource(src(store), [amd], { reconnect: true })).toEqual({ status: 'loaded', imported: true });
+  });
   it('saves the subfolder and imports into an empty tab', async () => {
     const store = fakeStore();
     expect(await syncSource(src(store), [amd])).toEqual({ status: 'loaded', imported: true });

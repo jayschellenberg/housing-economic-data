@@ -25,6 +25,7 @@ import {
 import * as rcStore from './rentalsca-store.js';
 import * as ydStore from './yardi-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { createFolderPanel } from './folder-panel.js';
 
 const PREF_KEY = 'rentcompare.v1';
 const MISSING = '**';
@@ -58,11 +59,6 @@ export async function initRentCompare({ loadShard }) {
   if (!$grid) return;
   ui = {
     $grid, loadShard,
-    $status: document.getElementById('rx-folder-status'),
-    $error: document.getElementById('rx-folder-error'),
-    $pick: document.getElementById('rx-pick-folder'),
-    $pickFallback: document.getElementById('rx-pick-fallback'),
-    $rescan: document.getElementById('rx-rescan'),
     $centre: document.getElementById('rx-centre'),
     $units: document.getElementById('rx-units'),
     $segment: document.getElementById('rx-segment'),
@@ -75,63 +71,75 @@ export async function initRentCompare({ loadShard }) {
     cards: new Map(),
     prefs: loadPrefs(),
   };
-  if (!rcStore.storeAvailable()) { showError('This browser cannot store the data locally (IndexedDB is unavailable).'); return; }
+  if (!rcStore.storeAvailable()) {
+    const $e = document.getElementById('rx-folder-error');
+    $e.textContent = 'This browser cannot store the data locally (IndexedDB is unavailable).';
+    $e.hidden = false;
+    return;
+  }
   wireControls();
   renderSidebar();
-  onSourcesUpdated(['yardi', 'rentalsca'], () => loadFromStores());
-  await loadFromStores();
+  // The same Data folder section as every Local Data tab (folder-panel.js),
+  // over both stores at once.
+  ui.panel = createFolderPanel({
+    prefix: 'rx', store: bothStores, what: 'Rentals.ca or Yardi data', folder: 'RentalData',
+    describe: () => {
+      const have = [ui.rc ? 'Rentals.ca' : null, ui.yd ? 'Yardi' : null].filter(Boolean);
+      const missing = [ui.rc ? null : 'Rentals.ca', ui.yd ? null : 'Yardi'].filter(Boolean);
+      return `Loaded: ${have.join(' and ')}${missing.length ? ` (missing: ${missing.join(' and ')})` : ''}; CMHC comes with the site`;
+    },
+    reload: async () => { await loadFromStores(); return Boolean(ui.rc || ui.yd); },
+    announce: ['yardi', 'rentalsca'],
+  });
+  await ui.panel.refresh();
+  onSourcesUpdated(['yardi', 'rentalsca'], () => ui.panel.refresh());
+  await ui.panel.autoRefresh();
 }
 
-function showError(msg) { ui.$error.textContent = msg || ''; ui.$error.hidden = !msg; }
+function showError(msg) { ui.panel?.showError(msg); }
 
 // --- Folder ------------------------------------------------------------------
 // One pick loads both files: the RentalData folder holds rentalsca.json and
 // yardi.json, and each is kept in its own tab's store (so the Yardi Rental
 // and Rentals.ca tabs see it too).
 
-async function importBoth(handle) {
-  const out = [];
-  for (const [name, store] of [['Rentals.ca', rcStore], ['Yardi', ydStore]]) {
-    try { await store.importFromDirectory(handle, { force: true }); }
-    catch (err) { out.push(`${name}: ${err?.message || err}`); }
+/**
+ * Both stores behind one folder-panel store: the RentalData folder is saved
+ * in each, read into each, and disconnected from both (so the Yardi Rental
+ * and Rentals.ca tabs follow what is done here).
+ */
+const STORES = [['Rentals.ca', rcStore], ['Yardi', ydStore]];
+async function eachStore(fn) {
+  const errs = [];
+  let ok = 0;
+  for (const [name, st] of STORES) {
+    try { await fn(st); ok += 1; } catch (err) { errs.push(`${name}: ${err?.message || err}`); }
   }
-  return out;
+  if (!ok) throw new Error(errs.join(' '));
+  if (errs.length) showError(errs.join(' '));
 }
+const bothStores = {
+  fsAccessSupported: () => rcStore.fsAccessSupported(),
+  directoryPermission: (h, o) => rcStore.directoryPermission(h, o),
+  async pickDirectory() {
+    const handle = await rcStore.pickDirectory();
+    await ydStore.saveDirectory(handle);
+    return handle;
+  },
+  getSavedDirectory: async () => (await rcStore.getSavedDirectory()) || (await ydStore.getSavedDirectory()),
+  importFromDirectory: (h, o) => eachStore(st => st.importFromDirectory(h, o)),
+  importFromFileList: (files) => eachStore(st => st.importFromFileList(files)),
+  async checkForUpdates(h) {
+    const ups = await Promise.all(STORES.map(([, st]) => st.checkForUpdates(h).catch(() => null)));
+    return { changed: ups.some(u => u?.changed === true) };
+  },
+  // The status line is built from what is held (describe); the manifest
+  // only says whether a folder is saved (no_handle after a file pick).
+  getManifest: async () => (await rcStore.getManifest()) || (await ydStore.getManifest()) || {},
+  disconnect: () => eachStore(st => st.disconnect()),
+};
 
 function wireControls() {
-  if (rcStore.fsAccessSupported()) {
-    ui.$pick.hidden = false; ui.$pickFallback.hidden = true;
-    ui.$pick.addEventListener('click', async () => {
-      showError('');
-      try {
-        const handle = await rcStore.pickDirectory();
-        const errs = await importBoth(handle);
-        if (errs.length) showError(errs.join(' '));
-        await loadFromStores();
-      } catch (err) { if (err?.name !== 'AbortError') showError(err?.message || String(err)); }
-    });
-    ui.$rescan.addEventListener('click', async () => {
-      showError('');
-      const handle = await rcStore.getSavedDirectory();
-      if (!handle) { showError('No folder is saved yet — choose the RentalData folder first.'); return; }
-      if ((await rcStore.directoryPermission(handle, { request: true })) !== 'granted') { showError('Access to the saved folder was not granted.'); return; }
-      const errs = await importBoth(handle);
-      if (errs.length) showError(errs.join(' '));
-      await loadFromStores();
-    });
-  } else {
-    ui.$pick.hidden = true; ui.$pickFallback.hidden = false; ui.$rescan.hidden = true;
-    ui.$pickFallback.addEventListener('change', async () => {
-      showError('');
-      const errs = [];
-      for (const [name, store] of [['Rentals.ca', rcStore], ['Yardi', ydStore]]) {
-        try { await store.importFromFileList(ui.$pickFallback.files); } catch (err) { errs.push(`${name}: ${err?.message || err}`); }
-      }
-      if (errs.length) showError(errs.join(' '));
-      ui.$pickFallback.value = '';
-      await loadFromStores();
-    });
-  }
   ui.$centre.addEventListener('change', () => { ui.prefs = savePrefs({ centre: ui.$centre.value }); renderCharts(); });
   ui.$yearFrom.addEventListener('change', () => { ui.prefs = savePrefs({ yearFrom: ui.$yearFrom.value || null }); renderCharts(); });
   ui.$segment.addEventListener('change', (e) => {
@@ -151,11 +159,6 @@ function wireControls() {
 
 async function loadFromStores() {
   [ui.rc, ui.yd] = await Promise.all([rcStore.getData(), ydStore.getData()]);
-  const have = [ui.rc ? 'Rentals.ca' : null, ui.yd ? 'Yardi' : null].filter(Boolean);
-  const missing = [ui.rc ? null : 'Rentals.ca', ui.yd ? null : 'Yardi'].filter(Boolean);
-  ui.$status.textContent = have.length
-    ? `Loaded: ${have.join(' and ')}${missing.length ? `. Missing: ${missing.join(' and ')} (choose the RentalData folder).` : '.'} CMHC comes with the site.`
-    : 'No Rentals.ca or Yardi data is loaded. Choose the firm\'s RentalData folder (it holds both files); read locally, never uploaded.';
   await renderCharts();
 }
 
