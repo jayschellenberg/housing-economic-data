@@ -25,6 +25,7 @@ import {
 import * as rcStore from './rentalsca-store.js';
 import * as ydStore from './yardi-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { resetPrefs, wireResetButton } from './reset-defaults.js';
 import { createFolderPanel } from './folder-panel.js';
 
 const PREF_KEY = 'rentcompare.v1';
@@ -144,6 +145,12 @@ const bothStores = {
 };
 
 function wireControls() {
+  // Reset to defaults: forget the saved choices and redraw as a first visit.
+  wireResetButton('rx', () => {
+    ui.prefs = resetPrefs(PREF_KEY);
+    renderSidebar();
+    return renderCharts();
+  });
   ui.$centre.addEventListener('change', () => { ui.prefs = savePrefs({ centre: ui.$centre.value }); renderCharts(); });
   ui.$yearFrom.addEventListener('change', () => { ui.prefs = savePrefs({ yearFrom: ui.$yearFrom.value || null }); renderCharts(); });
   ui.$segment.addEventListener('change', (e) => {

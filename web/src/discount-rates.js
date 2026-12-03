@@ -22,6 +22,7 @@ import { getPref, setPref } from './prefs.js';
 import * as returnsStore from './market-returns-store.js';
 import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { resetPrefs, wireResetButton } from './reset-defaults.js';
 
 const PREF_KEY = 'discountRates.v1';
 const DATA_URL = './data/economy/market_discount_rates.json';
@@ -210,6 +211,13 @@ function wireControls() {
     ui.prefs = savePrefs({ effDate: null, yearsBack: null });
     ui.$effDate.value = ''; ui.$yearsBack.value = '';
     renderPerformance();
+  });
+  // Reset to defaults: the default survey years and performance window.
+  wireResetButton('dr', () => {
+    ui.prefs = resetPrefs(PREF_KEY);
+    ui.$effDate.value = ''; ui.$yearsBack.value = '';
+    renderYearPickers();
+    render();
   });
   document.getElementById('dr-download-xlsx')?.addEventListener('click', () => exportData().catch(err => {
     console.error('[discount-rates excel]', err);

@@ -37,6 +37,7 @@ import {
 } from './johnson-data.js';
 import * as johnsonStore from './johnson-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { resetPrefs, wireResetButton } from './reset-defaults.js';
 import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 
 const PREF_KEY = 'johnson.v1';
@@ -126,6 +127,13 @@ const showError = (msg) => ui.panel?.showError(msg);
 // --- Controls ----------------------------------------------------------------
 
 function wireControls() {
+  // Reset to defaults: with nothing saved, renderAll() draws a first visit
+  // (latest edition, every district, type and section, all years).
+  wireResetButton('jr', () => {
+    ui.prefs = resetPrefs(PREF_KEY);
+    for (const $menu of [ui.$districtMenu, ui.$typeMenu, ui.$sectionMenu]) $menu.open = false;
+    renderAll();
+  });
   ui.$edition.addEventListener('change', () => {
     ui.prefs = savePrefs({ edition: ui.$edition.value });
     renderCharts();

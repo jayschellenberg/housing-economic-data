@@ -25,6 +25,7 @@ import {
 } from './zoning-data.js';
 import * as store from './zoning-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { resetPrefs, wireResetButton } from './reset-defaults.js';
 import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 
 const PREF_KEY = 'zoning.v1';
@@ -88,6 +89,12 @@ const showError = (msg) => ui.panel?.showError(msg);
 // --- Controls ----------------------------------------------------------------
 
 function wireControls() {
+  // Reset to defaults: the first municipality and zone, each zone's default
+  // named uses, page references on.
+  wireResetButton('zn', () => {
+    ui.prefs = resetPrefs(PREF_KEY);
+    renderAll();
+  });
   ui.$muni.addEventListener('change', () => {
     ui.prefs = savePrefs({ muni: ui.$muni.value, zone: null });
     renderZonePicker(); renderZone();

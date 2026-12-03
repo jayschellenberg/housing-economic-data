@@ -17,6 +17,7 @@ import { getPref, setPref } from './prefs.js';
 import { sectionsOf, applyEdit, editStatus, editRecord, plainText, oneParagraph, wordBlocks, areaGroups } from './neighbourhood-data.js';
 import * as nbStore from './neighbourhood-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { resetPrefs, wireResetButton } from './reset-defaults.js';
 import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 
 const { getData, getEdits, saveEdit, removeEdit } = nbStore;
@@ -83,6 +84,12 @@ const showError = (msg) => ui.panel?.showError(msg);
 // --- Controls ----------------------------------------------------------------
 
 function wireControls() {
+  // Reset to defaults: the first area, overview only. The initials are who
+  // is editing, not an option, and stay.
+  wireResetButton('nb', () => {
+    ui.prefs = resetPrefs(PREF_KEY, ['initials']);
+    renderAll();
+  });
   ui.$area.addEventListener('change', () => {
     ui.prefs = savePrefs({ area: ui.$area.value, item: OVERVIEW });
     renderItemPicker(); renderContent();

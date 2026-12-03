@@ -29,6 +29,7 @@ import {
 } from './apartment-comps-data.js';
 import * as store from './apartment-comps-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { resetPrefs, wireResetButton } from './reset-defaults.js';
 import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 
 const PREF_KEY = 'aptcomps.v1';
@@ -179,16 +180,10 @@ function wireFilters() {
   const $menu = ui.$clusterMenu;
   document.addEventListener('click', (e) => { if ($menu.open && !$menu.contains(e.target)) $menu.open = false; });
   $menu.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $menu.open = false; $menu.querySelector('summary').focus(); } });
-  // Clear every filter; the display choices (metric, sort, folder panel) stay.
-  $('ac-reset').addEventListener('click', () => {
-    const p = prefs();
-    const keep = { mode: p.mode, sort: p.sort, dir: p.dir };
-    setPref(PREF_KEY, keep);
-    ui.prefs = keep;
-    ui.shown = PAGE;
-    syncInputs();
-    render();
-  });
+  // Clear every filter; the display choices (metric, sort) stay.
+  $('ac-reset').addEventListener('click', () => resetOptions(['mode', 'sort', 'dir']));
+  // Reset to defaults: the filters and the display choices too.
+  wireResetButton('ac', () => resetOptions());
   $('ac-download-xlsx').addEventListener('click', () => exportExcel().catch(err => {
     console.error('[apartment-comps excel]', err);
     showError('Excel export failed: ' + (err?.message || err));
@@ -198,6 +193,16 @@ function wireFilters() {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('tr.ac-row')) { e.preventDefault(); onTableClick(e); }
   });
   syncInputs();
+}
+
+/** Forget the saved choices (all but `keep`) and redraw from FILTER_DEFAULTS. */
+function resetOptions(keep = []) {
+  clearTimeout(renderTimer);
+  ui.prefs = resetPrefs(PREF_KEY, keep);
+  ui.shown = PAGE;
+  ui.$clusterMenu.open = false;
+  syncInputs();
+  render();
 }
 
 let renderTimer = 0;
