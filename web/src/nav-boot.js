@@ -13,6 +13,7 @@
  * waits for the libraries.
  */
 import { initNavMenus, syncNavMenus } from './nav-menus.js';
+import { fillGeographyEarly } from './filters-early.js';
 
 initNavMenus();
 
@@ -33,6 +34,8 @@ function showEarlyTab() {
   syncNavMenus(tab);
 }
 showEarlyTab();
+// Rental Charts' Geography dropdowns show the URL's selection meanwhile.
+fillGeographyEarly().catch(() => {});
 
 function onEarlyTabClick(e) {
   const btn = e.target.closest?.('[id^="tab-btn-"]');
