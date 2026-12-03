@@ -396,7 +396,7 @@ async function bootstrap() {
     secondary:     once(() => initSecondary({ manifest }).catch(err => console.error('[secondary bootstrap]', err))),
     indicators:    initIndicatorsOnce,
     snapshot:      initIndicatorsOnce,
-    housing:       once(() => withBusy(['hsk-chart-grid'], initHousing()).catch(err => console.error('[housing bootstrap]', err))),
+    housing:       once(() => withBusy(['hsk-chart-grid', 'hsk-map'], initHousing()).catch(err => console.error('[housing bootstrap]', err))),
     census:        once(() => initCensus().catch(err => console.error('[census bootstrap]', err))),
     economic:      once(() => initEconomicUpdate().catch(err => console.error('[economic bootstrap]', err))),
     affordability: once(() => initAffordability().catch(err => console.error('[affordability bootstrap]', err))),

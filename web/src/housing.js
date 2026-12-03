@@ -21,6 +21,7 @@ import { mapCard, quantileChoropleth } from './map.js';
 import { provinceGeo, hasProvinceGeo } from './geo.js';
 import { resolveProvince, rememberProvince } from './prefs.js';
 import { escapeHtml } from './escape.js';
+import { withBusy } from './busy.js';
 import { miss, fInt as fmtN, fPct1 as fmtP } from './format.js';
 import { PROV_LABEL } from './geography.js';
 import { loadCensusProfile } from './census-profile.js';
@@ -598,7 +599,9 @@ export async function initHousing() {
 
   // --- Orchestration ---------------------------------------------------------
   function render() {
-    renderHousingMap();
+    // The map holds its height while it draws (busy.js), so the source line
+    // under it stays put.
+    withBusy(['hsk-map'], renderHousingMap());
     const uid = $area.value;
     const name = nameByUid.get(uid) || uid;
     const hd = hByUid.get(uid), dd = dByUid.get(uid);

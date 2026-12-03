@@ -806,20 +806,22 @@
 }
 /* Reserved loading panel: these grids hold about their loaded height while
    they wait (five 522px cards two-up, one row of two, the Agriculture
-   sections, the Agriculture map), so the "Loading…" note sits in that space
+   sections, the Agriculture and Housing Stock maps), so the "Loading…" note sits in that space
    and the source line under it does not move when the charts arrive. Housing
    Stock's also covers the headline and tables that arrive with its charts. While a
    grid has no cards yet it is drawn as a panel, like the snapshot's. */
 #chart-grid.cmhc-busy[aria-busy="true"],
 #hs-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 167rem; }
-#hsk-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 120rem; }
+#hsk-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 119rem; }
 #ag-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 389rem; }
-#ag-map.cmhc-busy[aria-busy="true"] { min-height: 30rem; }
+#ag-map.cmhc-busy[aria-busy="true"],
+#hsk-map.cmhc-busy[aria-busy="true"] { min-height: 30rem; }
 @media (min-width: 768px) {
   #chart-grid.cmhc-busy[aria-busy="true"],
   #hs-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 100rem; }
-  #hsk-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 88rem; }
-  #ag-map.cmhc-busy[aria-busy="true"] { min-height: 52.5rem; }
+  #hsk-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 87rem; }
+  #ag-map.cmhc-busy[aria-busy="true"],
+  #hsk-map.cmhc-busy[aria-busy="true"] { min-height: 52.5rem; }
 }
 #chart-grid.cmhc-busy[aria-busy="true"]:empty,
 #hs-chart-grid.cmhc-busy[aria-busy="true"]:empty,
