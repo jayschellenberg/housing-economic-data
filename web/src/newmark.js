@@ -38,6 +38,7 @@ import * as store from './brokerage-store.js';
 import * as capStore from './cap-rates-store.js';
 import { lowRiseOnce } from './cap-rates-data.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { resetPrefs, wireResetButton } from './reset-defaults.js';
 
 const PREF_KEY = 'newmark.v1';
 const SOURCE_SURVEY = 'Newmark Valuation & Advisory, North American Market Survey (1Q and Mid-Year editions)';
@@ -331,6 +332,13 @@ export async function initNewmark() {
   ui.$city.addEventListener('change', () => { ui.prefs = savePrefs({ city: ui.$city.value }); render(); });
   ui.$yearFrom.addEventListener('change', () => { ui.prefs = savePrefs({ yearFrom: ui.$yearFrom.value || null }); render(); });
   ui.$wpg.addEventListener('change', () => { ui.prefs = savePrefs({ winnipeg: ui.$wpg.checked }); render(); });
+  // Reset to defaults: latest edition, Canada, every city, type and chart, no Winnipeg overlay.
+  wireResetButton('nm', () => {
+    ui.prefs = resetPrefs(PREF_KEY);
+    renderControls();
+    renderWinnipegControl();
+    render();
+  });
   ui.$xlsx?.addEventListener('click', () => exportData().catch((err) => {
     console.error('[newmark excel]', err);
     ui.panel.showError('Excel export failed: ' + (err?.message || err));

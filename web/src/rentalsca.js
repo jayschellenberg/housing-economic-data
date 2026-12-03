@@ -28,6 +28,7 @@ import {
 import * as store from './rentalsca-store.js';
 import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { resetPrefs, wireResetButton } from './reset-defaults.js';
 
 const PREF_KEY = 'rentalsca.v1';
 const MISSING = '**';
@@ -102,6 +103,13 @@ export async function initRentalsCa() {
 }
 
 function wireControls() {
+  // Reset to defaults: with nothing saved, renderAll() draws a first visit
+  // (latest month, default centre and unit types, every section).
+  wireResetButton('rc', () => {
+    ui.prefs = resetPrefs(PREF_KEY);
+    ui.$sectionMenu.open = false;
+    renderAll();
+  });
   ui.$centre.addEventListener('change', () => { ui.prefs = savePrefs({ centre: ui.$centre.value }); renderCharts(); });
   document.getElementById('rc-sections-all').addEventListener('click', () => setGroups(GROUPS.map(g => g.id)));
   document.getElementById('rc-sections-none').addEventListener('click', () => setGroups([]));

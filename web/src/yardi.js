@@ -32,6 +32,7 @@ import {
 import * as store from './yardi-store.js';
 import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { resetPrefs, wireResetButton } from './reset-defaults.js';
 
 const PREF_KEY = 'yardi.v1';
 const MISSING = '**';
@@ -103,6 +104,13 @@ export async function initYardi() {
 }
 
 function wireControls() {
+  // Reset to defaults: with nothing saved, renderAll() draws a first visit
+  // (latest quarter, default centre, every unit type and section).
+  wireResetButton('yr', () => {
+    ui.prefs = resetPrefs(PREF_KEY);
+    ui.$sectionMenu.open = false;
+    renderAll();
+  });
   ui.$centre.addEventListener('change', () => { ui.prefs = savePrefs({ centre: ui.$centre.value }); renderCharts(); });
   document.getElementById('yr-sections-all').addEventListener('click', () => setGroups(GROUPS.map(g => g.id)));
   document.getElementById('yr-sections-none').addEventListener('click', () => setGroups([]));

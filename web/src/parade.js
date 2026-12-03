@@ -22,6 +22,7 @@ import { escapeHtml } from './escape.js';
 import { getPref, setPref } from './prefs.js';
 import * as store from './parade-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { resetPrefs, wireResetButton } from './reset-defaults.js';
 import { createFolderPanel } from './folder-panel.js';
 
 const PREF_KEY = 'parade.v1';
@@ -156,7 +157,8 @@ function parseCsv(text) {
   return rows.map(r => autoType(Object.fromEntries(head.map((h, i) => [h, r[i] ?? '']))));
 }
 
-function wireSidebar() {
+/** Tick the scope / basis radios from the saved choices, or the defaults. */
+function syncSidebar() {
   const scope = scopeKey();
   const basis = basisKey();
   for (const el of ui.$scope.querySelectorAll('input[name="poScope"]')) {
@@ -165,6 +167,10 @@ function wireSidebar() {
   for (const el of ui.$basis.querySelectorAll('input[name="poBasis"]')) {
     el.checked = el.value === basis;
   }
+}
+
+function wireSidebar() {
+  syncSidebar();
   ui.$scope.addEventListener('change', (e) => {
     if (e.target.name !== 'poScope') return;
     ui.prefs = savePrefs({ scope: e.target.value });
@@ -186,7 +192,13 @@ function wireSidebar() {
   ui.$to.addEventListener('change', onYear);
   document.getElementById('po-reset')?.addEventListener('click', () => {
     ui.prefs = savePrefs({ scope: null, basis: null, from: null, to: null, hidden: null });
-    wireSidebar();
+    syncSidebar();
+    render();
+  });
+  // Reset to defaults: Winnipeg, nominal dollars, every year, every line shown.
+  wireResetButton('po', () => {
+    ui.prefs = resetPrefs(PREF_KEY);
+    syncSidebar();
     render();
   });
 }

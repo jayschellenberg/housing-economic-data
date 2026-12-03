@@ -10,10 +10,11 @@
  * draws its rate lines from, and a date range.
  */
 
-import { buildCapVsInterest, rerenderCapVsInterest, RATE_SHARDS } from './cap-vs-interest.js';
+import { buildCapVsInterest, rerenderCapVsInterest, resetCapVsInterest, RATE_SHARDS } from './cap-vs-interest.js';
 import * as capStore from './cap-rates-store.js';
 import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { wireResetButton } from './reset-defaults.js';
 
 
 // Same default window as Market Indicators: five years back from "to"
@@ -28,6 +29,11 @@ function autoFromFor(toVal) {
     mo = d.getMonth() + 1;
   }
   return `${y - 5}-${String(mo).padStart(2, '0')}`;
+}
+
+/** The date range a first visit sees: five years back, through the latest data. */
+export function defaultRange() {
+  return { monthFrom: autoFromFor(null), monthTo: null, monthFromLocked: false };
 }
 
 let initialised = false;
@@ -50,7 +56,7 @@ export async function initCapVsInterestTab() {
     return;
   }
 
-  const state = { monthFrom: autoFromFor(null), monthTo: null, monthFromLocked: false };
+  const state = defaultRange();
   const $from = document.getElementById('cvi-month-from');
   const $to = document.getElementById('cvi-month-to');
   if ($from) $from.value = state.monthFrom;
@@ -85,5 +91,13 @@ export async function initCapVsInterestTab() {
       if ($from) $from.value = state.monthFrom;
     }
     rerenderCapVsInterest();
+  });
+  // Reset to defaults: the date range here, then the firm, overlays and
+  // spread years in the section (which redraws both cards).
+  wireResetButton('cvi', () => {
+    Object.assign(state, defaultRange());
+    if ($from) $from.value = state.monthFrom;
+    if ($to) $to.value = '';
+    resetCapVsInterest();
   });
 }

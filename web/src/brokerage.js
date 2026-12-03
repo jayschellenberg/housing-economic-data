@@ -28,6 +28,7 @@ import {
 import * as store from './brokerage-store.js';
 import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { resetPrefs, wireResetButton } from './reset-defaults.js';
 
 const PREF_KEY = 'brokerage.v1';
 const DEFAULT_FROM_YEARS = 6;   // charts show this many years back when "from" is blank
@@ -108,6 +109,12 @@ export async function initBrokerage() {
 }
 
 function wireControls() {
+  // Reset to defaults: with nothing saved, renderAll() draws a first visit.
+  wireResetButton('bk', () => {
+    ui.prefs = resetPrefs(PREF_KEY);
+    for (const $menu of [ui.$sectionMenu, ui.$areaMenu]) $menu.open = false;
+    renderAll();
+  });
   ui.$sector.addEventListener('change', () => { ui.prefs = savePrefs({ sector: ui.$sector.value }); renderPickers(); renderCharts(); });
   for (const $r of [ui.$viewTotals, ui.$viewDetail]) {
     $r.addEventListener('change', () => { ui.prefs = savePrefs({ view: ui.$viewDetail.checked ? 'detail' : 'totals' }); renderPickers(); renderCharts(); });

@@ -27,6 +27,7 @@ import {
 import * as store from './cap-rates-store.js';
 import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { resetPrefs, wireResetButton } from './reset-defaults.js';
 
 const PREF_KEY = 'capRates.v1';
 const SOURCE = 'Colliers, CBRE & Cushman & Wakefield Quarterly Cap Rate Market Reports';
@@ -102,6 +103,13 @@ function wireControls() {
     console.error('[cap-rates excel]', err);
     ui.panel.showError('Excel export failed: ' + (err?.message || err));
   }));
+  // Reset to defaults: the latest quarter, the rolling chart start, every
+  // property type. With nothing saved, renderAll() draws exactly that.
+  wireResetButton('cr', () => {
+    ui.prefs = resetPrefs(PREF_KEY);
+    ui.$typeMenu.open = false;
+    renderAll();
+  });
 }
 
 /** Re-read the store and redraw; true when cap-rate data is held. */

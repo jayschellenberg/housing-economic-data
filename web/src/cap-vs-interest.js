@@ -41,6 +41,7 @@ import * as Plot from '@observablehq/plot';
 import { buildIndicatorCard, readOpenPanels } from './indicator-chart.js';
 import { seriesSources } from './indicator-sources.js';
 import { getPref, setPref } from './prefs.js';
+import { resetPrefs } from './reset-defaults.js';
 import { lowRiseOnce } from './cap-rates-data.js';
 import {
   getData as getCapRatesData, storeAvailable, fsAccessSupported, getSavedDirectory, directoryPermission,
@@ -776,6 +777,16 @@ export function buildCapVsInterest(shards, rangeRef, { container = '#cvi-grid', 
 
   ui.renderCard = renderCard;
   ui.refresh = refresh;
+  // Back to a first visit: the default firm, the four core overlays, the
+  // spread chart on Auto / Latest. The loaded cap-rate rows are kept.
+  ui.reset = () => {
+    prefs = resetPrefs(PREF_KEY);
+    $firm.value = DEFAULT_FIRM;
+    $spreadFrom.value = ''; $spreadTo.value = '';   // refilled from prefs when one overlay is ticked
+    recompute();
+    renderControls();
+    renderCard();
+  };
 
   // The stored copy is only as fresh as the last Cap Rates tab visit, so
   // re-read the saved folder here too when its cap_rates.json has changed.
@@ -803,4 +814,9 @@ export function buildCapVsInterest(shards, rangeRef, { container = '#cvi-grid', 
 /** Re-render on a date-range change (called from indicators.js rerenderCards). */
 export function rerenderCapVsInterest() {
   ui?.renderCard?.();
+}
+
+/** Forget the saved firm / overlays / spread years and redraw (Reset to defaults). */
+export function resetCapVsInterest() {
+  ui?.reset?.();
 }

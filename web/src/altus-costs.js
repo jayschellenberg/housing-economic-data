@@ -20,6 +20,7 @@ import { getPref, setPref } from './prefs.js';
 import * as store from './altus-store.js';
 import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { resetPrefs, wireResetButton } from './reset-defaults.js';
 
 const PREF_KEY = 'altusCosts.v1';
 
@@ -97,6 +98,11 @@ export async function initAltusCosts() {
     ui.$empty.textContent = 'This browser cannot store the Altus data locally (IndexedDB is unavailable).';
     return;
   }
+  // Reset to defaults: Private sector, the default centres, every year.
+  wireResetButton('alt', () => {
+    ui.prefs = resetPrefs(PREF_KEY);
+    if (ui.data) { fillSidebar(); render(); }
+  });
   // The same Data folder section as every Local Data tab (folder-panel.js).
   const panel = createFolderPanel({
     prefix: 'alt', store, what: 'Altus cost data', folder: 'AltusCostGuide',
@@ -122,6 +128,7 @@ async function loadFromStore() {
     return false;
   }
   ui.data = data;
+  fillSidebar();
   if (!wired) { wireSidebar(); wired = true; }
   render();
   return true;
@@ -131,7 +138,10 @@ async function loadFromStore() {
 // Sidebar
 // ---------------------------------------------------------------------------
 
-function wireSidebar() {
+/** Draw the sidebar from the saved choices, or the defaults where none is saved. */
+function fillSidebar() {
+  // The change handlers save without touching ui.prefs: read the saved copy.
+  ui.prefs = loadPrefs();
   const years = ui.data.years;
   // Section radio
   const section = ui.prefs.section && SECTIONS.some(s => s.key === ui.prefs.section)
@@ -155,8 +165,9 @@ function wireSidebar() {
   const to = years.includes(ui.prefs.to) ? ui.prefs.to : years[years.length - 1];
   ui.$from.value = String(from);
   ui.$to.value = String(to);
+}
 
-  // Events
+function wireSidebar() {
   ui.$section.addEventListener('change', (e) => {
     if (e.target.name !== 'altSection') return;
     savePrefs({ section: e.target.value });
@@ -178,7 +189,7 @@ function wireSidebar() {
   ui.$to.addEventListener('change', onYear);
   document.getElementById('alt-reset')?.addEventListener('click', () => {
     ui.prefs = savePrefs({ section: null, cities: null, from: null, to: null });
-    wireSidebar();
+    fillSidebar();
     render();
   });
 }

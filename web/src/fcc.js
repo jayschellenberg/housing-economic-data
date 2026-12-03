@@ -25,6 +25,7 @@ import {
 import * as store from './fcc-store.js';
 import { createFolderPanel, panelFmt as pf } from './folder-panel.js';
 import { onSourcesUpdated } from './market-data-channel.js';
+import { resetPrefs, wireResetButton } from './reset-defaults.js';
 
 const PREF_KEY = 'fcc.v1';
 // The site-wide home province is an SGC code; FCC's tables use postal codes.
@@ -96,6 +97,13 @@ export async function initFcc() {
 }
 
 function wireControls() {
+  // Reset to defaults: with nothing saved, renderAll() draws a first visit
+  // (latest year, every region and section, labels off).
+  wireResetButton('fc', () => {
+    ui.prefs = resetPrefs(PREF_KEY);
+    for (const $menu of [ui.$sectionMenu, ui.$regionMenu]) $menu.open = false;
+    renderAll();
+  });
   ui.$prov.addEventListener('change', () => { ui.prefs = savePrefs({ prov: ui.$prov.value }); renderRegionToggles(); renderCharts(); });
   ui.$year.addEventListener('change', () => { ui.prefs = savePrefs({ year: Number(ui.$year.value) || null }); renderRegionToggles(); renderCharts(); });
   ui.$yearFrom.addEventListener('change', () => { ui.prefs = savePrefs({ yearFrom: Number(ui.$yearFrom.value) || null }); renderCharts(); });
