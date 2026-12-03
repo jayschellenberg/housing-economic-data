@@ -43,6 +43,7 @@ import { initNavMenus, syncNavMenus } from './nav-menus.js';
 import { wireChartDocExports } from './doc-image-export.js';
 import { getFirm, setFirm, onFirmChange } from './firm.js';
 import { withBusy } from './busy.js';
+import { loadGeographies } from './filters-early.js';
 
 const SERIES_PANELS = [
   'Median Rent',
@@ -298,7 +299,7 @@ async function bootstrap() {
 
   const [manifest, geographies, capabilities] = await Promise.all([
     loadJson('./data/manifest.json').catch(() => ({ shards: [], lastUpdated: null, cmhcMaxYear: null })),
-    loadJson('./data/geographies.json').catch(() => ({ levels: {} })),
+    loadGeographies().catch(() => ({ levels: {} })),   // shared with nav-boot.js's early fill
     loadJson('./data/capabilities.json').catch(() => ({ series: {} })),
   ]);
 
