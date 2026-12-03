@@ -1,6 +1,6 @@
 # Housing & Economic Data
 
-Status: Active | Next: check the first housing-economic-wrreb-monthly run on Dec 12 (WRREB and CREA HPI figures are now internal only); confirm CBA arrears lines update when CBA posts September 2026 (late Nov) | Blocked: none | Updated: 2026-12-02
+Status: Active | Next: check the first housing-economic-wrreb-monthly run on Dec 12 (WRREB and CREA HPI figures are now internal only); confirm CBA arrears lines update when CBA posts September 2026 (late Nov) | Blocked: none | Updated: 2026-12-03
 
 A multi-tab static website of Canadian housing & economic data, built for a commercial real-estate appraiser — CMHC rental market, housing starts, secondary rental, census housing & demographics, affordability, Manitoba rent control, and market indicators — with copy-to-Word, Excel (.xlsx), and PNG exports for appraisal reports. The **Rental Charts** tab shows interactive line charts of CMHC rental and vacancy data, filterable by geography (Province / CMA / CSD / Survey Zone / Neighbourhood), dwelling type (Apartment / Row / All), and a breakdown dimension (Bedroom Type / Year of Construction / Structure Size / Rent Ranges).
 
