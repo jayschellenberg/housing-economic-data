@@ -1,20 +1,20 @@
 {
   "version": 1,
-  "generated": "2026-12-01T23:13:27Z",
+  "generated": "2026-12-03T04:21:45Z",
   "groups": [
     {
       "group": "mortgage_market",
       "file": "mortgage_market.json",
       "seriesCount": 12,
-      "recordCount": 13174,
-      "latestDate": "2026-11-30"
+      "recordCount": 13179,
+      "latestDate": "2026-12-02"
     },
     {
       "group": "investments",
       "file": "investments.json",
       "seriesCount": 12,
-      "recordCount": 44027,
-      "latestDate": "2026-11-30"
+      "recordCount": 44039,
+      "latestDate": "2026-12-02"
     },
     {
       "group": "credit_conditions",
@@ -123,5 +123,5 @@
     }
   ],
   "totalSeries": 530,
-  "totalRecords": 187351
+  "totalRecords": 187368
 }
