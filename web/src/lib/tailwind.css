@@ -804,6 +804,30 @@
   color: #404040;
   font-size: 0.875rem;
 }
+/* Reserved loading panel: these grids hold about their loaded height while
+   they wait (five 522px cards two-up, one row of two, the Agriculture
+   sections, the Agriculture map), so the "Loading…" note sits in that space
+   and the source line under it does not move when the charts arrive. While a
+   grid has no cards yet it is drawn as a panel, like the snapshot's. */
+#chart-grid.cmhc-busy[aria-busy="true"],
+#hs-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 167rem; }
+#hsk-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 66rem; }
+#ag-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 389rem; }
+#ag-map.cmhc-busy[aria-busy="true"] { min-height: 30rem; }
+@media (min-width: 768px) {
+  #chart-grid.cmhc-busy[aria-busy="true"],
+  #hs-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 100rem; }
+  #hsk-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 32.5rem; }
+  #ag-map.cmhc-busy[aria-busy="true"] { min-height: 52.5rem; }
+}
+#chart-grid.cmhc-busy[aria-busy="true"]:empty,
+#hs-chart-grid.cmhc-busy[aria-busy="true"]:empty,
+#hsk-chart-grid.cmhc-busy[aria-busy="true"]:empty,
+#ag-chart-grid.cmhc-busy[aria-busy="true"]:empty {
+  background: white;
+  border: 1px solid var(--color-neutral-200);
+  border-radius: 6px;
+}
 .cmhc-snapshot-sections {
   display: flex;
   flex-direction: column;

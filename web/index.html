@@ -229,7 +229,8 @@
         </div>
 
         <!-- Starts busy ("Loading…", busy.js) so the grid is not blank while the
-             script and first shard arrive; main.js clears it after the first render. -->
+             script and first shard arrive; main.js clears it after the first render.
+             The Housing Starts, Housing Stock and Agriculture grids start the same way. -->
         <section class="grid md:grid-cols-2 gap-4 cmhc-busy" id="chart-grid" aria-busy="true"></section>
 
         <!-- Survey-zone / neighbourhood picker map. Kept at the bottom of the
@@ -526,7 +527,7 @@
           No data for this filter combination.
         </div>
 
-        <section class="grid md:grid-cols-2 gap-4" id="hs-chart-grid"></section>
+        <section class="grid md:grid-cols-2 gap-4 cmhc-busy" id="hs-chart-grid" aria-busy="true"></section>
 
         <section class="space-y-3" id="hs-table-grid"></section>
 
@@ -732,7 +733,7 @@
 
       <main class="p-4 space-y-4 overflow-x-hidden">
         <div id="hsk-headline" class="cmhc-hsk-headline"></div>
-        <section id="hsk-chart-grid" class="grid md:grid-cols-2 gap-4"></section>
+        <section id="hsk-chart-grid" class="grid md:grid-cols-2 gap-4 cmhc-busy" aria-busy="true"></section>
         <div id="hsk-tables" class="space-y-4"></div>
         <!-- Map view kept at the bottom of the page until fully tested. -->
         <section id="hsk-map"></section>
@@ -1033,11 +1034,12 @@
           Canada; each chart exports to PNG, and the whole tab to Word or Excel.
         </p>
         <!-- Chart sections (built by agriculture.js: a header + grid per section). -->
-        <div id="ag-chart-grid" class="space-y-8"></div>
+        <div id="ag-chart-grid" class="space-y-8 cmhc-busy" aria-busy="true"></div>
         <!-- Within-province Census-of-Agriculture choropleth (mounted by ag-map.js);
              shades the first checked province's consolidated subdivisions by farm
-             size, farm count, operator age, or dominant farm type. -->
-        <section id="ag-sec-map" class="scroll-mt-16">
+             size, farm count, operator age, or dominant farm type. Hidden until
+             agriculture.js has data, so the heading does not sit on a blank gap. -->
+        <section id="ag-sec-map" class="scroll-mt-16" hidden>
           <h2 class="cmhc-mi-section-title" id="ag-map-title">Within-province map</h2>
           <div id="ag-map" class="max-w-3xl"></div>
         </section>

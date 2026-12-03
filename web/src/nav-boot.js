@@ -16,6 +16,24 @@ import { initNavMenus, syncNavMenus } from './nav-menus.js';
 
 initNavMenus();
 
+// Until main.js is up, show the view the URL opens on: mark its tab and put
+// its panel (with its reserved "Loading…" grid) in place of Rental Charts.
+// Only the views whose grids start busy in index.html; main.js's setupTabs
+// does the same again, in full, for every tab.
+const EARLY_TABS = ['charts', 'starts', 'housing', 'agriculture'];
+function showEarlyTab() {
+  const tab = window.location.hash.slice(1) || 'charts';
+  if (!EARLY_TABS.includes(tab)) return;
+  const btn = document.getElementById(`tab-btn-${tab}`);
+  const panel = document.getElementById(`tab-panel-${tab}`);
+  if (!btn || !panel) return;
+  btn.classList.add('cmhc-tab-active');
+  btn.setAttribute('aria-current', 'page');
+  for (const p of document.querySelectorAll('[id^="tab-panel-"]')) p.hidden = p !== panel;
+  syncNavMenus(tab);
+}
+showEarlyTab();
+
 function onEarlyTabClick(e) {
   const btn = e.target.closest?.('[id^="tab-btn-"]');
   if (!btn) return;

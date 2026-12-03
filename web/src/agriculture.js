@@ -18,6 +18,7 @@
 import { buildIndicatorCard, readOpenPanels, aggregateDashedIds, geoQualifiedLabels } from './indicator-chart.js';
 import { getPref, setPref, resolveProvince, rememberProvince } from './prefs.js';
 import { initAgMap } from './ag-map.js';
+import { withBusy } from './busy.js';
 import { chartSources } from './indicator-sources.js';
 
 const loadJson = (path) =>
@@ -354,7 +355,10 @@ export async function initAgriculture() {
   // A selection change redraws both the choropleth and the charts.
   function render() {
     const first = selected[0];
-    agMap.render(first.sgc);
+    // The map section stays hidden until there is data (index.html); the map
+    // then holds its height while it draws.
+    document.getElementById('ag-sec-map')?.removeAttribute('hidden');
+    withBusy(['ag-map'], agMap.render(first.sgc));
     const $mapTitle = document.getElementById('ag-map-title');
     // The map is one province at a time (it shades that province's own
     // subdivisions), so say which one is on screen when several are checked.
