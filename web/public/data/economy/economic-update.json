@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generated": "2026-12-03T08:52:06Z",
-  "dataAsOf": "2026-12-03",
+  "generated": "2026-12-07T16:25:20Z",
+  "dataAsOf": "2026-12-07",
   "intro": {
     "censusYear": 2021,
     "provincePopulation": 1342153,
@@ -78,10 +78,10 @@
       "stale": false
     },
     "employment": {
-      "value": 752500,
-      "changePct": 2.2,
+      "value": 750700,
+      "changePct": 1.4,
       "direction": "up",
-      "period": "October 2026",
+      "period": "November 2026",
       "comparison": "year-over-year",
       "source": "Statistics Canada",
       "stale": false
@@ -96,9 +96,9 @@
       "stale": false
     },
     "unemployment_rate": {
-      "value": 5,
-      "changePP": -0.9,
-      "period": "October 2026",
+      "value": 4.6,
+      "changePP": -1.5,
+      "period": "November 2026",
       "comparison": "year-over-year",
       "source": "Statistics Canada (Labour Force Survey)",
       "stale": false
@@ -169,8 +169,8 @@
           "units": "persons_thousands",
           "geo": "MB",
           "frequency": "monthly",
-          "latestDate": "2026-10-01",
-          "latestValue": 752500
+          "latestDate": "2026-11-01",
+          "latestValue": 750700
         }
       ],
       "records": [
@@ -583,6 +583,11 @@
           "id": "statscan.employment.manitoba",
           "date": "2026-10-01",
           "value": 752500
+        },
+        {
+          "id": "statscan.employment.manitoba",
+          "date": "2026-11-01",
+          "value": 750700
         }
       ]
     }
