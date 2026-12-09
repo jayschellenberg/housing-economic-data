@@ -254,6 +254,28 @@ export function percentTickFormat(domain) {
 }
 
 /**
+ * A percent axis that tops out at 10% or less is ticked every 1%: Plot's own
+ * choice depends on the plot's height, so the same 0-8% vacancy chart read
+ * every 1% on one card and every 2% on another. Returns the whole-percent
+ * domain and its ticks, or null when the rule does not apply: a span over
+ * ten points (Plot's 2% / 5% steps suit it) or under three (a 0-1.3% axis
+ * needs finer steps than 1%).
+ *
+ * @param {number[]} domain  [lo, hi] of the data, in percent
+ * @returns {{ domain: number[], ticks: number[] } | null}
+ */
+export function wholePercentAxis(domain) {
+  const [a, b] = domain || [];
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  const lo = Math.floor(Math.min(a, b) + 1e-9);
+  const hi = Math.ceil(Math.max(a, b) - 1e-9);
+  if (hi - lo < 3 || hi - lo > 10) return null;
+  const ticks = [];
+  for (let v = lo; v <= hi; v++) ticks.push(v);
+  return { domain: [lo, hi], ticks };
+}
+
+/**
  * Tick format for a floor-area axis. "3,500,000 sf" is the widest label on
  * the site and pushes the plot into a narrow strip; the axis reads "3.5M sf"
  * / "500K sf" instead, scaled by how much ground the axis covers, with

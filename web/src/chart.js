@@ -13,7 +13,8 @@
  */
 
 import * as Plot from '@observablehq/plot';
-import { themed, fmt, PALETTE, gridMarks, frameMark, mirrorYMarks, percentTickFormat, MIRROR_Y_MARGIN,
+import { ticks as d3Ticks } from 'd3';
+import { themed, fmt, PALETTE, gridMarks, frameMark, mirrorYMarks, percentTickFormat, wholePercentAxis, MIRROR_Y_MARGIN,
          plotWidth, cardPlotHeight, fitPlotWidth, plotFitted, yearTipMarks, BAR_TIP,
          dashPatternsFor, lineSwatchHtml } from './plot-theme.js';
 import { escapeHtml } from './escape.js';
@@ -177,7 +178,16 @@ export function buildChartCard(container, { series }) {
     // is still in the point tooltip and the tables. Non-percent panels (rents,
     // unit counts) keep their own formatter.
     const isPercentAxis = yFormatter === fmt.percent || yFormatter === fmt.pctChange;
-    const yTickFormat = isPercentAxis ? percentTickFormat(yDomain) : yFormatter;
+    // A percent axis of ten points or less is ticked every 1% (wholePercentAxis).
+    const wholePct = isPercentAxis ? wholePercentAxis(yDomain) : null;
+    const yAxisDomain = wholePct ? wholePct.domain : yDomain;
+    const yTickFormat = isPercentAxis ? percentTickFormat(yAxisDomain) : yFormatter;
+    // The PNG export redraws at its own plot height, and Plot picks its y
+    // ticks from that height, so the image ticked every 2% where the screen
+    // showed every 1%. The export reuses the ticks of the last on-screen draw
+    // (recorded below): the image always shows the axis the screen shows.
+    const yTicks = wholePct ? wholePct.ticks
+                 : exportH != null && screenYTicks ? screenYTicks : null;
 
     // Fill the card instead of leaving Plot at its 640px default (plotWidth);
     // the PNG export rasterises the whole card, white band included.
@@ -202,13 +212,13 @@ export function buildChartCard(container, { series }) {
         // axis replaces the implicit one, label and all).
         label: null,
         tickFormat: yTickFormat,
-        domain: yDomain,
+        domain: yAxisDomain,
       },
       // Plot's built-in legend is disabled; we render a custom legend under
       // the chart (one row when it fits) that can show dashed swatches.
       color: { domain: colorDomain, range: PALETTE, legend: false, label: null },
       marks: [
-        ...gridMarks(),
+        ...gridMarks({ yTicks }),
         ...(allowsNegative ? [Plot.ruleY([0], { stroke: '#52525b', strokeWidth: 0.8 })] : []),
         // The aggregate ("Total" / "All") is one solid line mark; every other
         // category gets a mark of its own with its own dash pattern, so the
@@ -226,7 +236,7 @@ export function buildChartCard(container, { series }) {
             ...(dash ? { strokeDasharray: dash } : {}),
             defined: (d) => d.value != null && d._gap <= 1,
           })),
-        ...mirrorYMarks(yTickFormat, { label: Y_LABEL[series] || null, labelOffset: 72 }),
+        ...mirrorYMarks(yTickFormat, { label: Y_LABEL[series] || null, labelOffset: 72, ticks: yTicks }),
         Plot.dot(rows, {
           x: 'year',
           y: 'value',
@@ -240,6 +250,12 @@ export function buildChartCard(container, { series }) {
     });
 
     const svgEl = plotFitted(spec);
+    if (exportH == null) {
+      // The ticks Plot drew: its default count is the y range over 35px.
+      const ys = svgEl.scale('y');
+      screenYTicks = yTicks
+        || d3Ticks(ys.domain[0], ys.domain[1], Math.abs(ys.range[1] - ys.range[0]) / 35);
+    }
 
     // Custom legend under the chart (see plotWrapWithLegend).
     $plot.appendChild(plotWrapWithLegend(svgEl, colorDomain, { lines: true, dashOf }));
@@ -261,7 +277,9 @@ export function buildChartCard(container, { series }) {
   }
   fitPlotWidth($plot, () => { if (lastRender) draw(...lastRender); });
   // The PNG export redraws at its own fixed plot height (png-export.js).
+  // with the y ticks of the last on-screen draw.
   let exportH = null;
+  let screenYTicks = null;
   setExportRedraw(card, (h) => { exportH = h; if (lastRender) draw(...lastRender); });
 
   return { render, card };
