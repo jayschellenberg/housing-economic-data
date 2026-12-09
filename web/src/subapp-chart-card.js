@@ -20,7 +20,7 @@
  */
 
 import * as Plot from '@observablehq/plot';
-import { themed, gridMarks, frameMark, plotFitted } from './plot-theme.js';
+import { themed, gridMarks, frameMark, plotFitted, cardPlotHeight } from './plot-theme.js';
 import { setExportRedraw, downloadCardPng } from './png-export.js';
 import { getFirm } from './firm.js';
 import { exportChartNodes } from './doc-image-export.js';
@@ -43,7 +43,6 @@ window.addEventListener('storage', (e) => {
  * @param {string} opts.title
  * @param {string} opts.fileStem   PNG filename stem
  * @param {string} [opts.id]       element id (a jump-list target)
- * @param {number} [opts.height]   on-screen plot height
  * @param {string} [opts.explainer] plain-language "What does this mean?"
  *   text, folded under the card as on Market Indicators (left out of the PNG)
  * @returns {{ card: Element, render: Function }}
@@ -55,7 +54,7 @@ window.addEventListener('storage', (e) => {
  *     `latest` is [{ label, color, value, asof }]: the latest-value readout
  *     under the legend, as on Market Indicators (left out of the PNG).
  */
-export function buildPlotCard(host, { title, fileStem, id, height = 280, explainer = '' }) {
+export function buildPlotCard(host, { title, fileStem, id, explainer = '' }) {
   const card = document.createElement('section');
   card.className = 'chart-card';
   if (id) card.id = id;
@@ -104,7 +103,8 @@ export function buildPlotCard(host, { title, fileStem, id, height = 280, explain
     $plot.appendChild(plotFitted(themed({
       ...s,
       width,
-      height: h ?? height,
+      // On screen, the height that gives the card its PNG's 13:7 shape.
+      height: h ?? cardPlotHeight($plot, () => draw()),
       marks: [...gridMarks(), ...(s.marks || []), frameMark()],
       // The legend is HTML under the plot, as on the site's cards.
       color: { ...(s.color || {}), legend: false },

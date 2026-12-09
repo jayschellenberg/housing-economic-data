@@ -14,7 +14,7 @@
 
 import * as Plot from '@observablehq/plot';
 import { themed, gridMarks, frameMark, PALETTE, plotFitted, yearTipMarks } from './plot-theme.js';
-import { downloadCard } from './chart.js';
+import { downloadCard, mountCardPlot } from './chart.js';
 import { escapeHtml } from './escape.js';
 import { getPref, setPref } from './prefs.js';
 import * as store from './altus-store.js';
@@ -321,15 +321,15 @@ function buildCategoryCard({ section, category, chartRows, cities, from, to, det
   const activeDomain = cities.filter(c => chartRows.some(r => r.city === c));
   const activeRange = activeDomain.map(c => colourMap.get(c) || PALETTE[0]);
 
-  let plotEl;
+  let plotEl, build = null;
   if (!chartRows.length) {
     plotEl = document.createElement('p');
     plotEl.className = 'text-sm text-neutral-500 px-2';
     plotEl.textContent = 'No data for the selected centres and years.';
   } else {
     const maxV = Math.max(...chartRows.map(d => d.value));
-    plotEl = plotFitted(themed({
-      height: 320, marginBottom: 44, marginLeft: 54, marginRight: 16,
+    build = (width, height) => plotFitted(themed({
+      width, height, marginBottom: 44, marginLeft: 54, marginRight: 16,
       x: { label: 'Year', labelOffset: 36, tickFormat: 'd',
            domain: [from - 0.3, to + 0.3] },
       y: { label: null, domain: [0, Math.ceil(maxV * 1.1 / 10) * 10], grid: true,
@@ -345,7 +345,8 @@ function buildCategoryCard({ section, category, chartRows, cities, from, to, det
       ],
     }));
   }
-  card.querySelector('[data-role="plot"]').appendChild(plotEl);
+  if (build) mountCardPlot(card, build);
+  else card.querySelector('[data-role="plot"]').appendChild(plotEl);
   card.querySelector('[data-role="dl-png"]').onclick = () =>
     downloadCard(card, `altus_${section.toLowerCase()}_${category.toLowerCase().replace(/\W+/g, '-')}_${new Date().toISOString().slice(0, 10)}.png`);
 
@@ -516,8 +517,8 @@ function buildInfraCard({ title, unit, chartRows, geos, from, to }) {
     ? (d => `$${d}`)
     : (d => `$${d >= 1e6 ? (d/1e6).toFixed(1)+'M' : d >= 1e3 ? Math.round(d/1e3)+'k' : d}`);
 
-  const plot = plotFitted(themed({
-    height: 300, marginBottom: 44, marginLeft: 66, marginRight: 16,
+  mountCardPlot(card, (width, height) => plotFitted(themed({
+    width, height, marginBottom: 44, marginLeft: 66, marginRight: 16,
     x: { label: 'Year', labelOffset: 36, tickFormat: 'd', domain: [minY - 0.3, maxY + 0.3] },
     y: { label: null, domain: [0, maxV * 1.1], grid: true, tickFormat: fmtAxis },
     color: { domain: activeDomain, range, legend: true },
@@ -529,8 +530,7 @@ function buildInfraCard({ title, unit, chartRows, geos, from, to }) {
       frameMark(),
       ...yearTipMarks(chartRows, { z: 'geo', format: altusDollar, order: activeDomain }),
     ],
-  }));
-  card.querySelector('[data-role="plot"]').appendChild(plot);
+  })));
   card.querySelector('[data-role="dl-png"]').onclick = () =>
     downloadCard(card, `altus_infra_${title.toLowerCase().replace(/\W+/g, '-')}_${new Date().toISOString().slice(0, 10)}.png`);
   return card;

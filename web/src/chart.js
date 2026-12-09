@@ -14,7 +14,7 @@
 
 import * as Plot from '@observablehq/plot';
 import { themed, fmt, PALETTE, gridMarks, frameMark, mirrorYMarks, percentTickFormat, MIRROR_Y_MARGIN,
-         plotWidth, plotHeight, fitPlotWidth, plotFitted, yearTipMarks, BAR_TIP,
+         plotWidth, cardPlotHeight, fitPlotWidth, plotFitted, yearTipMarks, BAR_TIP,
          dashPatternsFor, lineSwatchHtml } from './plot-theme.js';
 import { escapeHtml } from './escape.js';
 import { downloadCardPng, setExportRedraw } from './png-export.js';
@@ -185,7 +185,7 @@ export function buildChartCard(container, { series }) {
 
     const spec = themed({
       width,
-      height: exportH ?? plotHeight(width, 340),
+      height: exportH ?? cardPlotHeight($plot),
       marginRight: MIRROR_Y_MARGIN,
       marginBottom: 52,      // room for the x-axis title under the tick labels
       x: {
@@ -265,6 +265,26 @@ export function buildChartCard(container, { series }) {
   setExportRedraw(card, (h) => { exportH = h; if (lastRender) draw(...lastRender); });
 
   return { render, card };
+}
+
+/**
+ * Draw a simple card's plot and keep it sized: at the card's width, at the
+ * height that gives the card the shape of its PNG export (cardPlotHeight),
+ * redrawn when the width moves, and redrawn by the export to fill the image.
+ * For cards whose chart is one `build(width, height)` call (Census, Housing
+ * Stock, Altus costs, RTB). The card may still be detached: it is drawn at
+ * the fallback size and redrawn once it has a width.
+ *
+ * @param {Element} card     a `.chart-card` with a `[data-role="plot"]` host
+ * @param {Function} build   (width, height) → the plot node
+ */
+export function mountCardPlot(card, build) {
+  const host = card.querySelector('[data-role="plot"]');
+  const draw = (height = null) =>
+    host.replaceChildren(build(plotWidth(host), height ?? cardPlotHeight(host)));
+  draw();
+  fitPlotWidth(host, () => draw());
+  setExportRedraw(card, draw);
 }
 
 // The aggregate category of a breakdown: "Total" on the CMHC rental tabs,
@@ -353,7 +373,7 @@ export function buildBarCard(container, { title }) {
     const width = plotWidth($plot);
     const svgEl = plotFitted(themed({
       width,
-      height: exportH ?? plotHeight(width, 340), marginTop: 24, marginBottom: 22, marginLeft: 54,
+      height: exportH ?? cardPlotHeight($plot), marginTop: 24, marginBottom: 22, marginLeft: 54,
       fx: { label: null, domain: categories },
       x: { axis: null, label: null, domain: areas },
       y: { label: isVac ? 'Vacancy Rate (%)' : 'Median Rent ($)', tickFormat: yFmt, domain: [0, maxV * 1.12] },

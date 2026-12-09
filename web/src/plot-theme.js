@@ -454,22 +454,93 @@ export function plotWidth(host, fallback = PLOT_FALLBACK_WIDTH) {
   return w > 0 ? Math.max(w, PLOT_MIN_WIDTH) : fallback;
 }
 
+/*
+ * On-screen card shape. A chart card on screen has the proportions of its PNG
+ * export (png-export.js: 1950 × 1050, i.e. 13:7), counted the way the export
+ * counts it: title, subtitle, plot, legend and caption, without the blocks
+ * the image leaves out (Download row, data table, explainer, stale banner,
+ * latest-value chips). So the plot's height is whatever is left of
+ * width × 7/13 once that chrome is taken off, with a floor so a narrow card
+ * keeps a readable chart instead of a strip (Jason, 2026-12-09).
+ */
+
+/** Height over width of an exported chart image (1050 / 1950). */
+export const CARD_ASPECT = 7 / 13;
+
+/** A plot is never drawn shorter than this on screen. */
+export const CARD_MIN_PLOT_H = 240;
+
+/** Chrome assumed for a card that has not been measured yet. */
+const CARD_DEFAULT_CHROME = 150;
+
+/** Children of a card that the PNG export drops (see `.cmhc-exporting`). */
+const SCREEN_ONLY = '.chart-actions, .cmhc-stale-warning, .cmhc-chart-table, .cmhc-latest-row, .cmhc-explainer, .chart-note';
+
+const cardChrome = new WeakMap();   // card → measured chrome, px
+const hostRedraw = new WeakMap();   // plot host → redraw (set by fitPlotWidth)
+const settling = new WeakSet();     // cards being redrawn after a measurement
+
 /**
- * Height for a plot drawn at `width`, from the card's base height.
+ * Plot height that gives a card `cardWidth` wide the 13:7 shape, given the
+ * height of everything in it that is not the plot.
  *
- * The base heights are tuned for a ~640px chart; stretched to 900+ without
- * gaining any height, a time series turns into a letterbox. Grow the height
- * with the width, but gently and to a ceiling — a chart that fills a wide
- * card should stay a chart, not become a square. A card at the base width is
- * left exactly as it was.
- *
- * @param {number} width   the width the plot will draw at
- * @param {number} base    the card's height at Plot's default width
+ * @param {number} cardWidth   the card's outer width, CSS px
+ * @param {number} [chrome]    height of title, subtitle, legend, caption, padding
  * @returns {number} height in CSS pixels
  */
-export function plotHeight(width, base) {
-  if (!Number.isFinite(width) || !Number.isFinite(base)) return base;
-  return Math.round(Math.min(base * 1.3, Math.max(base, width * 0.45)));
+export function plotHeightForCard(cardWidth, chrome = CARD_DEFAULT_CHROME) {
+  if (!Number.isFinite(cardWidth) || cardWidth <= 0) return CARD_MIN_PLOT_H;
+  const c = Number.isFinite(chrome) ? chrome : CARD_DEFAULT_CHROME;
+  return Math.max(CARD_MIN_PLOT_H, Math.round(cardWidth * CARD_ASPECT - c));
+}
+
+/** Height of the exported part of `card`, less a plot `plotH` px tall. */
+function measureCardChrome(card, plotH) {
+  const px = (v) => parseFloat(v) || 0;
+  const cs = getComputedStyle(card);
+  let total = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth);
+  for (const el of card.children) {
+    if (el.matches(SCREEN_ONLY)) continue;
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.position === 'absolute' || s.position === 'fixed') continue;
+    total += el.offsetHeight + px(s.marginTop) + px(s.marginBottom);
+  }
+  return total - plotH;
+}
+
+/**
+ * The height to draw a plot at so its card comes out 13:7 on screen.
+ *
+ * The chrome is not known until the card has been drawn once (a legend that
+ * wraps, a two-line subtitle), so the first draw uses the last measurement —
+ * or a typical figure — and the card is measured straight after the draw. If
+ * that shows the height was off, the card is redrawn once at the right one.
+ * `redraw` defaults to the one the card gave `fitPlotWidth`.
+ *
+ * A host in a hidden tab panel has no width: it gets the floor, and the
+ * redraw that `fitPlotWidth` fires when the panel is shown sizes it properly.
+ *
+ * @param {Element} host        the plot host (inside a `.chart-card`)
+ * @param {Function} [redraw]   redraws the card synchronously
+ * @returns {number} height in CSS pixels
+ */
+export function cardPlotHeight(host, redraw) {
+  const card = host?.closest?.('.chart-card');
+  const width = card ? Math.round(card.offsetWidth || 0) : 0;
+  if (!width) return CARD_MIN_PLOT_H;
+  const height = plotHeightForCard(width, cardChrome.get(card));
+  if (!settling.has(card)) {
+    queueMicrotask(() => {
+      if (!card.isConnected || !card.offsetWidth || card.classList.contains('cmhc-exporting')) return;
+      const chrome = measureCardChrome(card, height);
+      cardChrome.set(card, chrome);
+      const fn = redraw || hostRedraw.get(host);
+      if (!fn || Math.abs(plotHeightForCard(card.offsetWidth, chrome) - height) < 4) return;
+      settling.add(card);
+      try { fn(); } finally { settling.delete(card); }
+    });
+  }
+  return height;
 }
 
 /**
@@ -487,6 +558,7 @@ export function plotHeight(width, base) {
  * @returns {Function} stop watching
  */
 export function fitPlotWidth(host, redraw) {
+  if (host) hostRedraw.set(host, redraw);   // also how cardPlotHeight redraws
   if (!host || typeof ResizeObserver !== 'function') return () => {};
   let last = Math.round(host.clientWidth || 0);
   const ro = new ResizeObserver(() => {

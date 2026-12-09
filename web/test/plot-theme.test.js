@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { percentTickFormat, sfTickFormat, personsTickFormat, dateAxisTicks, unitLineStyle, UNIT_COLOURS, PALETTE, MIRROR_Y_MARGIN, mirrorYMarks, plotFitted, themed, frameMark, estimateTickWidth, yAxisRoom, plotWidth, plotHeight, PLOT_FALLBACK_WIDTH } from '../src/plot-theme.js';
+import { percentTickFormat, sfTickFormat, personsTickFormat, dateAxisTicks, unitLineStyle, UNIT_COLOURS, PALETTE, MIRROR_Y_MARGIN, mirrorYMarks, plotFitted, themed, frameMark, estimateTickWidth, yAxisRoom, plotWidth, plotHeightForCard, CARD_ASPECT, CARD_MIN_PLOT_H, PLOT_FALLBACK_WIDTH } from '../src/plot-theme.js';
 
 describe('sfTickFormat', () => {
   it('reads millions compactly, dropping trailing zeros', () => {
@@ -84,21 +84,25 @@ describe('plotWidth', () => {
   });
 });
 
-describe('plotHeight', () => {
-  it('leaves a chart at the base width exactly as it was', () => {
-    expect(plotHeight(640, 330)).toBe(330);
-    expect(plotHeight(640, 340)).toBe(340);
+describe('plotHeightForCard', () => {
+  it('makes the card 13:7: width × 7/13 less the chrome', () => {
+    expect(CARD_ASPECT).toBeCloseTo(1050 / 1950, 10);
+    // The export's own layout: a 750px card with 135px of chrome is 404 tall.
+    expect(plotHeightForCard(750, 135) + 135).toBe(404);
+    expect(plotHeightForCard(1300, 150)).toBe(550);
   });
-  it('grows with the width so a wide chart is not a letterbox', () => {
-    expect(plotHeight(831, 330)).toBeGreaterThan(330);
-    expect(plotHeight(1100, 330)).toBeGreaterThan(plotHeight(831, 330));
+  it('never goes below the floor on a narrow card', () => {
+    expect(plotHeightForCard(500, 150)).toBe(CARD_MIN_PLOT_H);
+    expect(plotHeightForCard(320, 150)).toBe(CARD_MIN_PLOT_H);
   });
-  it('stops growing at a ceiling', () => {
-    expect(plotHeight(4000, 330)).toBe(Math.round(330 * 1.3));
+  it('grows with the width and shrinks as the chrome grows', () => {
+    expect(plotHeightForCard(1100, 150)).toBeGreaterThan(plotHeightForCard(900, 150));
+    expect(plotHeightForCard(1100, 200)).toBeLessThan(plotHeightForCard(1100, 150));
   });
-  it('never returns a nonsense height', () => {
-    expect(plotHeight(NaN, 330)).toBe(330);
-    expect(plotHeight(831, undefined)).toBe(undefined);
+  it('falls back to the floor or the typical chrome on unusable input', () => {
+    expect(plotHeightForCard(0)).toBe(CARD_MIN_PLOT_H);
+    expect(plotHeightForCard(NaN, 150)).toBe(CARD_MIN_PLOT_H);
+    expect(plotHeightForCard(1300, NaN)).toBe(plotHeightForCard(1300));
   });
 });
 

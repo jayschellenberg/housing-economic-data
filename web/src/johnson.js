@@ -24,7 +24,7 @@
 
 import * as Plot from '@observablehq/plot';
 import { buildIndicatorCard, readOpenPanels } from './indicator-chart.js';
-import { themed, PALETTE, gridMarks, frameMark, plotWidth, plotHeight, fitPlotWidth, sfTickFormat, plotFitted, BAR_TIP } from './plot-theme.js';
+import { themed, PALETTE, gridMarks, frameMark, plotWidth, cardPlotHeight, fitPlotWidth, sfTickFormat, plotFitted, BAR_TIP } from './plot-theme.js';
 import { downloadCardPng, setExportRedraw, EXPORT_W, EXPORT_H, EXPORT_DPI } from './png-export.js';
 import { escapeHtml } from './escape.js';
 import { indicatorFmt } from './format.js';
@@ -517,7 +517,7 @@ function buildBarCard(container, { chart, source }) {
   card.innerHTML = `
     <header class="chart-title">${escapeHtml(displayTitle(chart))}</header>
     <p class="chart-sub" data-role="sub"></p>
-    <div data-role="plot" style="min-height:240px"></div>
+    <div data-role="plot"></div>
     <div data-role="empty" class="text-xs text-neutral-500 mt-2" hidden>No data for this selection.</div>
     <div class="chart-caption chart-caption-sourced">
       <span class="chart-source" data-role="source"></span>
@@ -583,7 +583,7 @@ function buildBarCard(container, { chart, source }) {
     const yTick = isPct ? (v) => `${v}%` : chart.units === 'sf' ? sfTickFormat(yDomain) : fmtV;
     const svg = plotFitted(themed({
       width,
-      height: exportH ?? plotHeight(width, 380),
+      height: exportH ?? cardPlotHeight($plot),
       marginTop: 20, marginBottom: 70, marginLeft: 54,
       fx: { label: null, domain: districts, tickRotate: -35, padding: 0.12 },
       // No inset: the theme's 16px default per side is more than a facet is
