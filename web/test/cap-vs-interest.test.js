@@ -156,6 +156,19 @@ describe('rollingFrom', () => {
   });
 });
 
+describe('spreadWindow', () => {
+  it('ends on the latest data when the tab has no "to", reaching back 15 years', () => {
+    expect(spreadWindow('2026-10-01', null)).toEqual({ monthFrom: '2011-11', monthTo: null });
+  });
+  it('ends on the tab’s "to" month, so both charts end together', () => {
+    expect(spreadWindow('2026-12-01', '2026-11', 15)).toEqual({ monthFrom: '2011-12', monthTo: '2026-11' });
+    expect(spreadWindow('2026-12-01', '2020-06', '5')).toEqual({ monthFrom: '2015-07', monthTo: '2020-06' });
+  });
+  it('shows all the data for a span of 0', () => {
+    expect(spreadWindow('2026-12-01', '2026-11', 0)).toEqual({ monthFrom: null, monthTo: '2026-11' });
+  });
+});
+
 describe('averageSpreadBps', () => {
   it('averages every quarter’s unrounded spread, in bps', () => {
     const s = [{ cap: 5.5, bond: 3.0 }, { cap: 5.0, bond: 2.0 }, { cap: 6.0, bond: 3.255 }];
@@ -164,16 +177,3 @@ describe('averageSpreadBps', () => {
   });
 });
 
-describe('spreadWindow', () => {
-  it('defaults to the rolling 15 years through the latest month', () => {
-    expect(spreadWindow('2026-10-01', '', '')).toEqual({ monthFrom: '2011-11', monthTo: null });
-  });
-  it('takes whole picked years, and rolls back from a picked "to" year', () => {
-    expect(spreadWindow('2026-10-01', '2015', '2020')).toEqual({ monthFrom: '2015-01', monthTo: '2020-12' });
-    expect(spreadWindow('2026-10-01', '2018', '')).toEqual({ monthFrom: '2018-01', monthTo: null });
-    expect(spreadWindow('2026-10-01', '', '2020')).toEqual({ monthFrom: '2006-01', monthTo: '2020-12' });
-  });
-  it('swaps reversed years', () => {
-    expect(spreadWindow('2026-10-01', '2020', '2015')).toEqual({ monthFrom: '2015-01', monthTo: '2020-12' });
-  });
-});
