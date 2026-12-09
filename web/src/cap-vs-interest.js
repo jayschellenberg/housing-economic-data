@@ -97,8 +97,11 @@ const SPREAD_BOND_ID = 'boc.goc_10yr';
 // bps label says what a bar is, and the lines read through the shading (Jason,
 // 2026-10-29).
 const SPREAD_BAR = { stroke: '#9CA3AF', strokeOpacity: 0.28 };
-// The chart's window: the latest 15 years, rolling forward with the data.
+// How far back the spread chart reaches from the shared end month. It ends
+// where the rate chart ends (the tab's "to") but may show more years than it
+// (Jason, 2026-12-09). 0 = all the data.
 const SPREAD_YEARS = 15;
+const SPREAD_SPANS = [5, 10, 15, 20, 0];
 
 /**
  * First month ("YYYY-MM") of a rolling window of `years` that ends on the
@@ -111,21 +114,16 @@ export function rollingFrom(lastIso, years) {
 }
 
 /**
- * The spread chart's window as { monthFrom, monthTo } ("YYYY-MM", monthTo null
- * = through the latest data) from the year picker. A blank "from" year keeps
- * the rolling window of `years` ending at "to" (or at `lastIso`); a blank "to"
- * runs to the latest month. Reversed years are swapped.
+ * The spread chart's window as { monthFrom, monthTo } ("YYYY-MM"): it ends on
+ * the tab's `monthTo` (null = the latest data, `lastIso`) — the same end as the
+ * rate chart — and reaches back `years` (0 or blank = all the data).
  */
-export function spreadWindow(lastIso, fromYear, toYear, years = SPREAD_YEARS) {
-  let from = Number(fromYear) || null;
-  let to = Number(toYear) || null;
-  if (from && to && from > to) [from, to] = [to, from];
-  const monthTo = to ? `${to}-12` : null;
-  const end = to ? `${to}-12-01` : lastIso;
-  const monthFrom = from ? `${from}-01` : (end ? rollingFrom(end, years) : null);
-  return { monthFrom, monthTo };
+export function spreadWindow(lastIso, monthTo, years = SPREAD_YEARS) {
+  const n = Number(years);
+  const end = monthTo ? `${monthTo}-01` : lastIso;
+  const monthFrom = n > 0 && end ? rollingFrom(end, n) : null;
+  return { monthFrom, monthTo: monthTo || null };
 }
-
 /** "2012-06-01" → "Q2 2012". */
 function quarterLabel(date) {
   const [y, m] = String(date).split('-').map(Number);
@@ -376,14 +374,12 @@ function controlsMarkup(inSidebar) {
         </div>
         <div data-role="cvi-types" class="grid gap-1 text-sm"></div>
       </section>
-      <section data-role="cvi-spread-years" class="space-y-1" hidden>
-        <h2 class="block ${title}${inSidebar ? ' mb-2' : ''}">Spread chart years</h2>
-        <div class="flex items-center gap-2 text-sm">
-          <select data-role="cvi-spread-from" aria-label="Spread chart from year" class="border border-neutral-300 rounded px-2 py-1 text-sm"></select>
-          <span>to</span>
-          <select data-role="cvi-spread-to" aria-label="Spread chart to year" class="border border-neutral-300 rounded px-2 py-1 text-sm"></select>
-        </div>
-        <p class="text-xs text-neutral-500">Years only, for the spread chart. "Auto" is the latest ${SPREAD_YEARS} years; "Latest" runs to the newest quarter.</p>
+      <section class="space-y-1">
+        <h2 class="block ${title}${inSidebar ? ' mb-2' : ''}">Spread chart span</h2>
+        <select data-role="cvi-spread-span" aria-label="Spread chart span" class="border border-neutral-300 rounded px-2 py-1 text-sm">
+          ${SPREAD_SPANS.map(y => `<option value="${y}">${y ? `${y} years` : 'All years'}</option>`).join('')}
+        </select>
+        <p class="text-xs text-neutral-500">The spread chart ends on the same month as the rate chart (Date range "to") and reaches back this far.</p>
       </section>
       <p data-role="cvi-status" class="text-xs text-neutral-600"></p>
     </div>
@@ -458,11 +454,9 @@ export function buildCapVsInterest(shards, rangeRef, { container = '#cvi-grid', 
   const $types  = ctl.querySelector('[data-role="cvi-types"]');
   const $bulk   = ctl.querySelector('[data-role="cvi-bulk"]');
   const $status = ctl.querySelector('[data-role="cvi-status"]');
-  const $spreadYears = ctl.querySelector('[data-role="cvi-spread-years"]');
-  const $spreadFrom  = ctl.querySelector('[data-role="cvi-spread-from"]');
-  const $spreadTo    = ctl.querySelector('[data-role="cvi-spread-to"]');
   const $cardGrid = section.querySelector('[data-role="cvi-card-grid"]');
   const $spreadGrid = section.querySelector('[data-role="cvi-spread-grid"]');
+  const $spreadSpan = ctl.querySelector('[data-role="cvi-spread-span"]');
 
   let prefs = loadPrefs();
   let rows = null;          // the Cap Rates tab's rows, or null when not loaded
@@ -483,12 +477,12 @@ export function buildCapVsInterest(shards, rangeRef, { container = '#cvi-grid', 
     renderCard();
   });
 
-  for (const [$sel, key] of [[$spreadFrom, 'spreadFrom'], [$spreadTo, 'spreadTo']]) {
-    $sel.addEventListener('change', () => {
-      prefs = savePrefs({ [key]: $sel.value || null });
-      renderCard();
-    });
-  }
+  const spanPref = () => (SPREAD_SPANS.includes(Number(prefs.spreadYears)) ? Number(prefs.spreadYears) : SPREAD_YEARS);
+  $spreadSpan.value = String(spanPref());
+  $spreadSpan.addEventListener('change', () => {
+    prefs = savePrefs({ spreadYears: Number($spreadSpan.value) });
+    renderCard();
+  });
 
   ctl.querySelector('[data-role="cvi-all"]').addEventListener('click', () => setAll(true));
   ctl.querySelector('[data-role="cvi-none"]').addEventListener('click', () => setAll(false));
@@ -653,8 +647,8 @@ export function buildCapVsInterest(shards, rangeRef, { container = '#cvi-grid', 
   }
 
   // The CBRE-style spread chart: one cap-rate type against the 10-year GoC
-  // over the latest 15 years, rolling, or the years picked in its own year
-  // picker (it ignores the tab's date range), with
+  // ending on the same month as the rate chart above (the tab's "to"), reaching
+  // back the sidebar's spread span — 15 years by default (Jason, 2026-12-09) — with
   // bars marking the spread at the current quarter and at the two widest and
   // two narrowest within that window. One overlay only: with several, the
   // bars would have no single line to measure from.
@@ -664,7 +658,6 @@ export function buildCapVsInterest(shards, rangeRef, { container = '#cvi-grid', 
     ui.spreadCard = null;
 
     const bondMeta = ui.rateMeta.find(s => s.id === SPREAD_BOND_ID);
-    $spreadYears.hidden = true;
     if (!bondMeta) return;
     if (capTypes.length !== 1) {
       const box = document.createElement('section');
@@ -680,10 +673,9 @@ export function buildCapVsInterest(shards, rangeRef, { container = '#cvi-grid', 
     const type = capTypes[0];
     const capId = `cap.${type}`;
     const bondRecords = ui.spreadBondRecords;
-    const lastBond = bondRecords[bondRecords.length - 1]?.date;
     const allSpreads = capSpreads(series.types[type], bondRecords);
-    fillSpreadYears(allSpreads);
-    const { monthFrom, monthTo } = spreadWindow(lastBond, $spreadFrom.value, $spreadTo.value);
+    const lastBond = bondRecords[bondRecords.length - 1]?.date;
+    const { monthFrom, monthTo } = spreadWindow(lastBond, ui.rangeRef.monthTo, $spreadSpan.value);
     // Highs and lows are picked inside the window, so every bar is on screen.
     const spreads = allSpreads.filter(s => {
       const m = s.date.slice(0, 7);
@@ -726,15 +718,15 @@ export function buildCapVsInterest(shards, rangeRef, { container = '#cvi-grid', 
         `average (${avgBps} bp) is the mean spread over every quarter shown. Bars mark the ` +
         `current spread (${listed('current')}), the two widest (${listed('high') || 'none'}) and the two ` +
         `narrowest (${listed('low') || 'none'}), each at least a year from the others, within the ` +
-        `years shown — by default a rolling ${SPREAD_YEARS}-year window; the sidebar's "Spread chart years" ` +
-        'picker sets it, and the tab date range does not apply. The cap-rate data is the ' +
+        'years shown. The chart ends on the same month as the rate chart (the sidebar’s Date range "to") ' +
+        `and reaches back the sidebar’s "Spread chart span" — ${SPREAD_YEARS} years unless changed. The cap-rate data is the ` +
         'same local file the Cap Rates tab reads and is not published with this site.',
     });
 
     card.render([...bondRecords, ...capRecords], [{ ...bondMeta, chartLabel: '10-Year GoC Bond Yield' }, capMeta], {
       rangePrefix: true,
       // The average is over every quarter in the window, so it follows the
-      // year picker (Jason, 2026-11-02).
+      // date range (Jason, 2026-11-02).
       subtitle: `Spread = Cap Rate (CR) less 10-Year GoC Bond Yield; Average Spread: ${avgBps} bp`,
       dashedIds: [capId],
       seriesColours: {
@@ -747,17 +739,6 @@ export function buildCapVsInterest(shards, rangeRef, { container = '#cvi-grid', 
     });
     card.setOpenPanels(open);
     ui.spreadCard = card;
-  }
-
-  // The year picker spans the years this type has a spread for; a saved year
-  // outside that span falls back to Auto / Latest.
-  function fillSpreadYears(spreads) {
-    const years = [...new Set(spreads.map(s => Number(s.date.slice(0, 4))))];
-    for (const [$sel, key, blank] of [[$spreadFrom, 'spreadFrom', 'Auto'], [$spreadTo, 'spreadTo', 'Latest']]) {
-      $sel.replaceChildren(new Option(blank, ''), ...years.map(y => new Option(String(y), String(y))));
-      $sel.value = years.includes(Number(prefs[key])) ? String(prefs[key]) : '';
-    }
-    $spreadYears.hidden = years.length === 0;
   }
 
   async function loadRows() {
@@ -778,11 +759,11 @@ export function buildCapVsInterest(shards, rangeRef, { container = '#cvi-grid', 
   ui.renderCard = renderCard;
   ui.refresh = refresh;
   // Back to a first visit: the default firm, the four core overlays, the
-  // spread chart on Auto / Latest. The loaded cap-rate rows are kept.
+  // The loaded cap-rate rows are kept.
   ui.reset = () => {
     prefs = resetPrefs(PREF_KEY);
+    $spreadSpan.value = String(SPREAD_YEARS);
     $firm.value = DEFAULT_FIRM;
-    $spreadFrom.value = ''; $spreadTo.value = '';   // refilled from prefs when one overlay is ticked
     recompute();
     renderControls();
     renderCard();
@@ -816,7 +797,7 @@ export function rerenderCapVsInterest() {
   ui?.renderCard?.();
 }
 
-/** Forget the saved firm / overlays / spread years and redraw (Reset to defaults). */
+/** Forget the saved firm / overlays / spread span and redraw (Reset to defaults). */
 export function resetCapVsInterest() {
   ui?.reset?.();
 }
