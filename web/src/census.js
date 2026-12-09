@@ -15,7 +15,7 @@
 import * as Plot from '@observablehq/plot';
 import { themed, gridMarks, frameMark, mirrorYMarks, MIRROR_Y_MARGIN, PALETTE, plotFitted, GRID_STROKE, GRID_DASHARRAY, yearTipMarks, BAR_TIP } from './plot-theme.js';
 import { populationGrowth, formatGrowth, centreOnBand } from './census-growth.js';
-import { downloadCard } from './chart.js';
+import { downloadCard, mountCardPlot } from './chart.js';
 import { mapCard, quantileChoropleth } from './map.js';
 import { provinceGeo, hasProvinceGeo } from './geo.js';
 import { resolveProvince, rememberProvince } from './prefs.js';
@@ -662,8 +662,8 @@ export async function initCensus() {
       // the demographic charts by indexing PALETTE off the full area order.
       const popRegions = regionNames.filter(n => popRows.some(d => d.region === n));
       const popRange = popRegions.map(n => PALETTE[regionNames.indexOf(n) % PALETTE.length]);
-      const svg = plotFitted(themed({
-        height: 330,
+      const svg = (width, height) => plotFitted(themed({
+        width, height,
         marginRight: MIRROR_Y_MARGIN,
         marginBottom: 52,
         x: { domain: [loY - 0.5, hiY + 0.5], ticks: yrs, tickFormat: 'd', label: 'Year', labelOffset: 42 },
@@ -690,8 +690,8 @@ export async function initCensus() {
         const lo = Math.min(0, ...growth.map(d => d.value));
         const hi = Math.max(0, ...growth.map(d => d.value));
         const pad = Math.max((hi - lo) * 0.15, 0.5);
-        const growthSvg = plotFitted(themed({
-          height: 330,
+        const growthSvg = (width, height) => plotFitted(themed({
+          width, height,
           marginBottom: 34,
           fx: { label: null, domain: periods },
           x: { axis: null, label: null, domain: popRegions },
@@ -736,8 +736,8 @@ export async function initCensus() {
         const maxV = Math.max(...estRows.map(d => d.value));
         const estRegions = regionNames.filter(n => estRows.some(d => d.region === n));
         const estRange = estRegions.map(n => PALETTE[regionNames.indexOf(n) % PALETTE.length]);
-        const svg = plotFitted(themed({
-          height: 330,
+        const svg = (width, height) => plotFitted(themed({
+          width, height,
           marginRight: MIRROR_Y_MARGIN,
           marginBottom: 52,
           x: { domain: [loY - 0.5, hiY + 0.5], tickFormat: 'd', label: 'Year', labelOffset: 42 },
@@ -768,8 +768,8 @@ export async function initCensus() {
       }
     }
     if (barData.length) {
-      const svg = plotFitted(themed({
-        height: 320, marginBottom: 30,
+      const svg = (width, height) => plotFitted(themed({
+        width, height, marginBottom: 30,
         x: { type: 'band', label: null },
         y: { label: 'Occupied dwellings', tickFormat: v => Number(v).toLocaleString() },
         color: { domain: typeOrder, range: categorical(typeOrder.length), legend: true },
@@ -805,8 +805,8 @@ export async function initCensus() {
     }
     if (!rows.length) return;
     const maxV = Math.max(...rows.map(d => d.value));
-    const svg = plotFitted(themed({
-      height: 320, marginBottom: 34,
+    const svg = (width, height) => plotFitted(themed({
+      width, height, marginBottom: 34,
       // Pin the facet (category) order to the noted sequence and the within-group
       // bar order to regionNames so both match the legend — otherwise Plot sorts
       // each band domain alphabetically (e.g. Manitoba before Winnipeg (CMA)).
@@ -823,7 +823,10 @@ export async function initCensus() {
     appendCard(title, period + ' — ' + regionNames.join(' vs '), svg);
   }
 
-  function appendCard(title, sub, svgNode, source = 'StatsCan Census') {
+  // `build(width, height)` returns the plot. The card is attached first so the
+  // plot is drawn at the card's real width and in the shape of its PNG export
+  // (mountCardPlot).
+  function appendCard(title, sub, build, source = 'StatsCan Census') {
     const card = document.createElement('section');
     card.className = 'chart-card';
     card.innerHTML = `<header class="chart-title">${escapeHtml(title)}</header>
@@ -832,11 +835,11 @@ export async function initCensus() {
       <div class="chart-caption"><span class="chart-caption-left"></span>
         <span class="chart-source">Source: ${escapeHtml(source)}</span></div>
       <div class="chart-actions"><button type="button" data-role="dl-png">Download PNG</button></div>`;
-    card.querySelector('[data-role="plot"]').appendChild(svgNode);
     const slug = String(title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     const fname = `census-${slug}-${new Date().toISOString().slice(0, 10)}.png`;
     card.querySelector('[data-role="dl-png"]').onclick = () => downloadCard(card, fname);
     $charts.appendChild(card);
+    mountCardPlot(card, build);
   }
 
   // ---- Find by address ----------------------------------------------------

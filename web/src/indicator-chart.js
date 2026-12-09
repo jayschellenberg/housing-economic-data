@@ -18,7 +18,7 @@ import * as Plot from '@observablehq/plot';
 import { ticks as d3Ticks } from 'd3';
 import { downloadCardPng, setExportRedraw, EXPORT_W, EXPORT_H, EXPORT_DPI } from './png-export.js';
 import { themed, PALETTE, gridMarks, frameMark, mirrorYMarks, percentTickFormat, sfTickFormat, personsTickFormat, MIRROR_Y_MARGIN,
-         plotWidth, plotHeight, fitPlotWidth, dateAxisTicks, plotFitted,
+         plotWidth, cardPlotHeight, fitPlotWidth, dateAxisTicks, plotFitted,
          dashPatternsFor, lineSwatchHtml } from './plot-theme.js';
 import { escapeHtml } from './escape.js';
 import { getFirm, onFirmChange } from './firm.js';
@@ -568,7 +568,7 @@ export function buildIndicatorCard(container, {
   card.innerHTML = `
     <header class="chart-title">${escapeHtml(title)}</header>
     <p class="chart-sub" data-role="sub"></p>
-    <div data-role="plot" style="min-height:240px"></div>
+    <div data-role="plot"></div>
     <div data-role="empty" class="text-xs text-neutral-500 mt-2" hidden>No data for this filter combination.</div>
     <div data-role="latest" class="cmhc-latest-row"></div>
     <div class="chart-caption">
@@ -840,7 +840,7 @@ export function buildIndicatorCard(container, {
 
     const spec = themed({
       width,
-      height: exportH ?? plotHeight(width, 330),
+      height: exportH ?? cardPlotHeight($plot),
       ...(sideMargin ? { marginLeft: sideMargin } : {}),
       // No right-hand axis → only the theme's default gutter on the right.
       ...(mirrorY ? { marginRight: sideMargin || MIRROR_Y_MARGIN } : {}),

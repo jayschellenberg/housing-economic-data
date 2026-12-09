@@ -15,7 +15,7 @@
 
 import * as Plot from '@observablehq/plot';
 import { buildIndicatorCard, readOpenPanels } from './indicator-chart.js';
-import { themed, PALETTE, gridMarks, frameMark, plotWidth, plotHeight, fitPlotWidth, plotFitted, BAR_TIP } from './plot-theme.js';
+import { themed, PALETTE, gridMarks, frameMark, plotWidth, cardPlotHeight, fitPlotWidth, plotFitted, BAR_TIP } from './plot-theme.js';
 import { downloadCardPng, setExportRedraw, setExportCropHeight, EXPORT_W, EXPORT_H, EXPORT_DPI } from './png-export.js';
 import { escapeHtml } from './escape.js';
 import { getPref, setPref } from './prefs.js';
@@ -535,7 +535,7 @@ function buildStackCard(container, { id, title, source }) {
   card.innerHTML = `
     <header class="chart-title">${escapeHtml(title)}</header>
     <p class="chart-sub" data-role="sub"></p>
-    <div data-role="plot" style="min-height:240px"></div>
+    <div data-role="plot"></div>
     <div data-role="empty" class="text-xs text-neutral-500 mt-2" hidden>No year in the range reports both the risk-free rate and the market risk premium.</div>
     <div class="chart-caption chart-caption-sourced">
       <span class="chart-source" data-role="source"></span>
@@ -576,7 +576,7 @@ function buildStackCard(container, { id, title, source }) {
     const width = plotWidth($plot);
     const svg = plotFitted(themed({
       width,
-      height: exportH ?? plotHeight(width, 320),
+      height: exportH ?? cardPlotHeight($plot),
       marginTop: 20, marginBottom: 52, marginLeft: 54,
       x: { label: 'Year', labelOffset: 42, domain: yearsShown, padding: 0.35 },
       y: { label: 'Percentage', domain: [0, Math.ceil(maxV * 1.1)], tickFormat: (v) => `${v.toFixed(1)}%`, grid: true },

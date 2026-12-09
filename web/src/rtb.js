@@ -12,7 +12,7 @@
 
 import * as Plot from '@observablehq/plot';
 import { themed, gridMarks, frameMark, mirrorYMarks, percentTickFormat, MIRROR_Y_MARGIN, PALETTE, plotFitted, yearTipMarks } from './plot-theme.js';
-import { downloadCard } from './chart.js';
+import { downloadCard, mountCardPlot } from './chart.js';
 import { escapeHtml } from './escape.js';
 import { miss, fUsd, fPct1 as fPct } from './format.js';
 const longDate = (iso) => {
@@ -168,8 +168,8 @@ function renderChart($chart, data, cpiByYear) {
   const loY = hist[0].year, hiY = hist[hist.length - 1].year;
   const maxV = Math.max(...rows.map(d => d.value), 5);
   const minV = Math.min(0, ...rows.map(d => d.value));
-  const svg = plotFitted(themed({
-    height: 330, marginBottom: 52, marginLeft: 40, marginRight: MIRROR_Y_MARGIN,   // no fixed width → Plot's ~640px default with max-width:100%, matching the Rental Charts page cards
+  const build = (width, height) => plotFitted(themed({
+    width, height, marginBottom: 52, marginLeft: 40, marginRight: MIRROR_Y_MARGIN,
     x: { label: 'Year', labelOffset: 42, tickFormat: 'd' },
     y: { label: null, tickFormat: percentTickFormat([minV, maxV * 1.1]), domain: [minV, maxV * 1.1], grid: true },
     color: { domain: series, range: [PALETTE[0], '#dc2626', '#16a34a'], legend: true },
@@ -191,10 +191,10 @@ function renderChart($chart, data, cpiByYear) {
     <div class="chart-caption"><span class="chart-caption-left"></span>
       <span class="chart-source">Source: Manitoba Residential Tenancies Branch (contains information licensed under the OpenMB Information and Data Use Licence); Statistics Canada (MB All-Items CPI)</span></div>
     <div class="chart-actions"><button type="button" data-role="dl-png">Download PNG</button></div>`;
-  card.querySelector('[data-role="plot"]').appendChild(svg);
   card.querySelector('[data-role="dl-png"]').onclick = () =>
     downloadCard(card, `rtb-guideline-history-${new Date().toISOString().slice(0, 10)}.png`);
   $chart.replaceChildren(card);
+  mountCardPlot(card, build);   // attached first, so it draws at the card's width
 }
 
 function renderTable($table, data, cpiByYear) {

@@ -515,7 +515,7 @@
 }
 
 .chart-card [data-role="plot"] {
-  min-height: 330px;
+  min-height: 240px;
 }
 /* Plot's own colour legend (bar charts with `legend: true`) defaults to 10px. */
 .cmhc-plot-swatches {
@@ -805,21 +805,21 @@
   font-size: 0.875rem;
 }
 /* Reserved loading panel: these grids hold about their loaded height while
-   they wait (five 522px cards two-up, one row of two, the Agriculture
+   they wait (five ~440px cards two-up, one row of two, the Agriculture
    sections, the Agriculture and Housing Stock maps), so the "Loading…" note sits in that space
    and the source line under it does not move when the charts arrive. Housing
    Stock's also covers the headline and tables that arrive with its charts. While a
    grid has no cards yet it is drawn as a panel, like the snapshot's. */
 #chart-grid.cmhc-busy[aria-busy="true"],
-#hs-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 167rem; }
-#hsk-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 119rem; }
-#ag-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 389rem; }
+#hs-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 136rem; }
+#hsk-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 109rem; }
+#ag-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 367rem; }
 #ag-map.cmhc-busy[aria-busy="true"],
 #hsk-map.cmhc-busy[aria-busy="true"] { min-height: 30rem; }
 @media (min-width: 768px) {
   #chart-grid.cmhc-busy[aria-busy="true"],
-  #hs-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 100rem; }
-  #hsk-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 87rem; }
+  #hs-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 86rem; }
+  #hsk-chart-grid.cmhc-busy[aria-busy="true"] { min-height: 82rem; }
   #ag-map.cmhc-busy[aria-busy="true"],
   #hsk-map.cmhc-busy[aria-busy="true"] { min-height: 52.5rem; }
 }

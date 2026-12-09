@@ -19,7 +19,7 @@
 
 import * as Plot from '@observablehq/plot';
 import { buildIndicatorCard, readOpenPanels } from './indicator-chart.js';
-import { themed, PALETTE, gridMarks, frameMark, plotWidth, plotHeight, fitPlotWidth, unitLineStyle, plotFitted, BAR_TIP } from './plot-theme.js';
+import { themed, PALETTE, gridMarks, frameMark, plotWidth, cardPlotHeight, fitPlotWidth, unitLineStyle, plotFitted, BAR_TIP } from './plot-theme.js';
 import { downloadCardPng, setExportRedraw, setExportCropHeight, EXPORT_W, EXPORT_H, EXPORT_DPI } from './png-export.js';
 import { escapeHtml } from './escape.js';
 import { getPref, setPref } from './prefs.js';
@@ -599,7 +599,7 @@ function buildExpenseBarCard(container, { id, title, subtitle, rows, highlight, 
   card.innerHTML = `
     <header class="chart-title">${escapeHtml(title)}</header>
     <p class="chart-sub">${escapeHtml(subtitle)}</p>
-    <div data-role="plot" style="min-height:240px"></div>
+    <div data-role="plot"></div>
     <div class="chart-caption chart-caption-sourced"><span class="chart-source" data-role="source"></span></div>
     <div class="chart-actions"><button type="button" data-role="dl-png">Download PNG</button></div>`;
   container.appendChild(card);
@@ -617,7 +617,7 @@ function buildExpenseBarCard(container, { id, title, subtitle, rows, highlight, 
     const colour = (p) => (highlight.has(p) && p !== 'National' ? PALETTE[1] : p === 'National' ? PALETTE[2] : PALETTE[0]);
     const svg = plotFitted(themed({
       width,
-      height: exportH ?? plotHeight(width, 340),
+      height: exportH ?? cardPlotHeight($plot),
       marginTop: 20, marginBottom: 70, marginLeft: 60,
       x: { label: null, domain: rows.map(r => r.prov), tickRotate: -30, padding: 0.35, tickFormat: (d) => d },
       y: { label: null, domain: [0, maxV * 1.12], grid: true, tickFormat: (v) => `$${Number(v).toLocaleString('en-CA')}` },
