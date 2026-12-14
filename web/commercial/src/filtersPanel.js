@@ -218,7 +218,8 @@ export function initFiltersPanel({ onChange, onReset, hasExtra } = {}) {
     state.listingTypes = kept.length === listingOpts.length ? [] : kept;
     syncListingChecks();
     revealMoreFilters();
-    // Offered only when the folder says which rows Moody's added — a
+    // Offered only when the folder says which rows Moody's or the WRREB
+    // magazine added — a
     // folder published before record_source existed has none to leave out.
     const wrap = $('f-brokerage-only-wrap');
     if (wrap) wrap.hidden = !records.some((r) => r.record_source);

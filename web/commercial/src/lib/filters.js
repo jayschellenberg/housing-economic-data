@@ -40,13 +40,17 @@ export const DEFAULT_FILTERS = Object.freeze({
   hasFlyer: false,
   mappedOnly: false,
   plausibleOnly: false,   // drop values outside the manifest's bands
-  // Leave out the listings Moody's added that no brokerage source carries
-  // (record_source 'moodys'). They are real listings — 705 Broadway is one
-  // — but they only exist from the months Moody's was archived, so a trend
-  // across April 2026 wants them out.
+  // Leave out the listings that only a non-brokerage source carries:
+  // Moody's (record_source 'moodys') and the WRREB Commercial Magazine
+  // (record_source 'wrreb_magazine'). They are real listings — 705
+  // Broadway is one — but they only exist from the months those sources
+  // were archived, so a trend across those months wants them out.
   brokerageSourcesOnly: false,
   collapseDuplicates: false,
 });
+
+// record_source values a publisher outside the brokerages added.
+export const NON_BROKERAGE_SOURCES = new Set(['moodys', 'wrreb_magazine']);
 
 export const defaultFilters = () => ({ ...DEFAULT_FILTERS });
 
@@ -330,7 +334,7 @@ export function applyFilters(records, filters, manifest) {
 
     if (f.hasFlyer && !r.flyer_path) return false;
     if (f.mappedOnly && (r.latitude == null || r.longitude == null)) return false;
-    if (f.brokerageSourcesOnly && r.record_source === 'moodys') return false;
+    if (f.brokerageSourcesOnly && NON_BROKERAGE_SOURCES.has(r.record_source)) return false;
 
     if (f.plausibleOnly) {
       const rate = rateOf(r), price = priceOf(r);

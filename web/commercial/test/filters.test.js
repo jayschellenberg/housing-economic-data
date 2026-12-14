@@ -185,10 +185,11 @@ test('Moody\'s-only listings are in by default and can be left out', () => {
   // in a search, but a trend across April 2026 (when the grid archive
   // began) wants it out.
   const moodys = rec({ record_source: 'moodys' });
+  const magazine = rec({ record_source: 'wrreb_magazine' });
   const broker = rec({ record_source: '' });
   const older = rec(); // a folder published before record_source existed
-  assert.equal(run([moodys, broker, older], {}).length, 3);
-  assert.equal(run([moodys, broker, older], { brokerageSourcesOnly: true }).length, 2);
+  assert.equal(run([moodys, magazine, broker, older], {}).length, 4);
+  assert.equal(run([moodys, magazine, broker, older], { brokerageSourcesOnly: true }).length, 2);
   assert.ok(describeFilters({ ...defaultFilters(), brokerageSourcesOnly: true }, MANIFEST)
     .some((c) => c.label === 'Brokerage sources only'));
 });
