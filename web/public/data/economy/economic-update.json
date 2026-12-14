@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generated": "2026-12-07T16:25:20Z",
-  "dataAsOf": "2026-12-07",
+  "generated": "2026-12-14T21:45:06Z",
+  "dataAsOf": "2026-12-14",
   "intro": {
     "censusYear": 2021,
     "provincePopulation": 1342153,
@@ -51,10 +51,10 @@
       "stale": false
     },
     "manufacturing_sales": {
-      "value": 2362305000,
-      "changePct": -0.8,
-      "direction": "down",
-      "period": "September 2026",
+      "value": 2422721000,
+      "changePct": 3.5,
+      "direction": "up",
+      "period": "October 2026",
       "comparison": "month-to-month, seasonally adjusted",
       "source": "Statistics Canada",
       "stale": false
@@ -69,10 +69,10 @@
       "stale": false
     },
     "cpi": {
-      "value": 173.2,
-      "changePct": 4.2,
+      "value": 171.8,
+      "changePct": 3.2,
       "direction": "up",
-      "period": "October 2026",
+      "period": "November 2026",
       "comparison": "year-over-year",
       "source": "Statistics Canada",
       "stale": false
@@ -104,10 +104,10 @@
       "stale": false
     },
     "exports": {
-      "value": 13842884000,
-      "ytdChangePct": -5.8,
+      "value": 15687326000,
+      "ytdChangePct": -4.1,
       "direction": "down",
-      "period": "year-to-date to September 2026",
+      "period": "year-to-date to October 2026",
       "comparison": "year-to-date change",
       "source": "Statistics Canada (international merchandise trade, table 12-10-0175)",
       "stale": false
@@ -146,10 +146,10 @@
       "stale": false
     },
     "building_permits": {
-      "value": 237562000,
-      "changePct": -17.6,
-      "direction": "down",
-      "period": "September 2026",
+      "value": 309489000,
+      "changePct": 9.3,
+      "direction": "up",
+      "period": "October 2026",
       "comparison": "month-to-month, seasonally adjusted",
       "source": "Statistics Canada",
       "stale": false
