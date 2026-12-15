@@ -75,7 +75,30 @@ scrape_benchmark <- function() {
   # the August zip -- so the site sat on July data with no alert. Ambiguous or
   # unknown tokens resolve to NA.
   month_of <- function(tok) pmatch(tolower(tok), tolower(month.name), duplicates.ok = TRUE)
-  link_rx <- 'href="([^"]*MLS_HPI[-_]([A-Za-z]+)[-_]([0-9]{4})(?:_EN)?\\.zip)"'
+  # Any MLS_HPI*.zip href is a link; dating it is a separate step, so a name we
+  # cannot read is reported as such instead of looking like an empty page.
+  link_rx <- 'href=["\']([^"\']*MLS_HPI[^"\']*\\.zip)(?:[?#][^"\']*)?["\']'
+  # Two name shapes:
+  #   month + 4-digit year   MLS_HPI_Sept_2026.zip, MLS_HPI-July-2026_EN.zip
+  #   month + release day    MLS_HPI_DEC15-EN.zip (2026-12-15: no year at all)
+  # For the yearless shape the year is the latest one that does not put the
+  # release in the future (a December file read in January is last year's).
+  yr_rx  <- '^MLS_HPI[-_]([A-Za-z]+)[-_]([0-9]{4})(?:[-_]EN)?\\.zip$'
+  day_rx <- '^MLS_HPI[-_]([A-Za-z]+)[-_]?([0-9]{1,2})(?:[-_]EN)?\\.zip$'
+  date_zip <- function(name, ref = today) {
+    p <- regmatches(name, regexec(yr_rx, name, perl = TRUE))[[1]]
+    if (length(p)) {
+      mi <- month_of(p[2]); return(if (is.na(mi)) NA_integer_ else as.integer(p[3]) * 12L + mi)
+    }
+    p <- regmatches(name, regexec(day_rx, name, perl = TRUE))[[1]]
+    if (length(p)) {
+      mi <- month_of(p[2]); d <- as.integer(p[3])
+      if (is.na(mi) || d < 1 || d > 31) return(NA_integer_)
+      y <- as.integer(format(ref, "%Y")); if (mi > as.integer(format(ref, "%m"))) y <- y - 1L
+      return(y * 12L + mi)
+    }
+    NA_integer_
+  }
 
   page_links <- tryCatch({
     r <- GET(HPI_PAGE, ua, timeout(60))
@@ -83,11 +106,9 @@ scrape_benchmark <- function() {
     html  <- content(r, as = "text", encoding = "UTF-8")
     hits  <- regmatches(html, gregexpr(link_rx, html, perl = TRUE))[[1]]
     parts <- regmatches(hits, regexec(link_rx, hits, perl = TRUE))
-    url <- vapply(parts, `[`, "", 2)
-    mon <- tolower(vapply(parts, `[`, "", 3))
-    yr  <- suppressWarnings(as.integer(vapply(parts, `[`, "", 4)))
-    mi  <- month_of(mon)
-    ok  <- !is.na(mi) & !is.na(yr)
+    url <- unique(vapply(parts, `[`, "", 2))
+    ym  <- vapply(basename(url), date_zip, 0L, USE.NAMES = FALSE)
+    ok  <- !is.na(ym)
     if (!any(ok)) {
       # basename()/ifelse() on an empty vector used to throw here, which read
       # as "page scrape failed" and hid the real story (link found, month
@@ -96,7 +117,7 @@ scrape_benchmark <- function() {
                       length(url), if (length(url)) paste(basename(url), collapse = ", ") else "none"))
       character(0)
     } else {
-      url <- url[ok]; ym <- yr[ok] * 12 + mi[ok]
+      url <- url[ok]; ym <- ym[ok]
       url <- ifelse(grepl("^https?://", url), url, paste0("https://www.crea.ca", url))
       message(sprintf("[16] HPI page lists %d zip link(s): %s", length(url), paste(basename(url), collapse = ", ")))
       unique(url[order(-ym)])                   # newest release first
