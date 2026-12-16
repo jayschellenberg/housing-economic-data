@@ -9,6 +9,14 @@
       "**": false
     }
   },
+  "redirects": [
+    {
+      "source": "/:path((?!data/|gh-data/|api/).*)",
+      "has": [{ "type": "host", "value": "housing-economic-data.vercel.app" }],
+      "destination": "https://data.jksmaps.com/:path",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/gh-data/:path*",
