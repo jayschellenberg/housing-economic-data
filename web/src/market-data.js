@@ -16,9 +16,11 @@
  *     check runs as before; the dashboards in particular only ever offer a
  *     reload, never swap data mid-analysis.
  *
- * Several connected folders are allowed. Colleagues who get only some
- * subfolders find them at the top of their own Dropbox; they can move them
- * into one folder and pick that, or connect each one here.
+ * The Data folders section (market-data-bar.js) links one folder per
+ * permission tier (TIERS in market-data-links.js), or AppMarketData itself,
+ * which covers all three. Colleagues who get only some tiers find them at the
+ * top of their own Dropbox and link each one. The subfolder found for each tab
+ * is recorded as that tab's link, so its own panel can show it is linked.
  *
  * Chrome grants access to a folder and everything inside it, so one "Allow"
  * on the connected folder re-opens every tab's subfolder for the visit.
@@ -28,7 +30,10 @@
  */
 
 import { appMarketDataChildren } from './app-market-data.js';
-import { createFolderStore, fsAccessSupported, storeAvailable, directoryPermission } from './local-folder-store.js';
+import { fsAccessSupported, storeAvailable, directoryPermission } from './local-folder-store.js';
+import {
+  TIERS, tierOfFolder, getRoots, putRoots, getSlots, putSlots, addLinks, clearLinks, sameEntry,
+} from './market-data-links.js';
 import { announceSources } from './market-data-channel.js';
 // The tab stores are in the main bundle already; the two dashboards' stores
 // load only when needed.
@@ -47,7 +52,7 @@ import * as zoningStore from './zoning-store.js';
 import * as neighbourhoodStore from './neighbourhood-store.js';
 import * as aptCompsStore from './apartment-comps-store.js';
 
-export { fsAccessSupported, storeAvailable };
+export { fsAccessSupported, storeAvailable, getRoots, getSlots, TIERS };
 
 const hasFolderData = async (s) => Boolean(await s.getData());
 
@@ -137,35 +142,98 @@ async function stillExists(handle) {
   }
 }
 
-async function sameEntry(a, b) {
-  try { return Boolean(a && b && await a.isSameEntry(b)); } catch { return false; }
+// --- Linked folders --------------------------------------------------------------
+
+/**
+ * Which tiers a linked folder covers: the tier folder itself, AppMarketData
+ * (or a folder above it) holding it, or a folder the viewer gathered app
+ * folders into directly.
+ */
+export async function tiersCovered(root) {
+  const out = [];
+  for (const t of TIERS) {
+    let hit = false;
+    try {
+      hit = Boolean(await findSourceFolder(root, t.name));
+      for (const f of t.folders) {
+        if (hit) break;
+        hit = Boolean(await findSourceFolder(root, f, 0));
+      }
+    } catch { hit = false; }
+    if (hit) out.push(t.id);
+  }
+  return out;
 }
 
-// --- Connected folders ---------------------------------------------------------
-
-const rootStore = createFolderStore({ dbName: 'hed-market-data', pickerId: 'app-market-data', stores: [] });
-
-/** The connected folder handles, oldest first. */
-export async function getRoots() {
-  if (!storeAvailable()) return [];
-  try { return (await rootStore.getMeta('roots')) || []; } catch { return []; }
-}
-
-const putRoots = (roots) => rootStore.putMeta('roots', roots);
-
-/** Ask for a folder and add it to the connected list. Needs a user gesture. */
+/**
+ * Ask for a folder and add it to the linked list. Needs a user gesture.
+ * A folder that holds none of the tiers is not kept. Returns the tier ids the
+ * new folder covers.
+ */
 export async function connectFolder() {
   if (!fsAccessSupported()) throw new Error('This browser cannot remember folders. Use Chrome or Edge.');
   const picked = await window.showDirectoryPicker({ id: 'app-market-data', mode: 'read' });
+  const covers = await tiersCovered(picked);
+  if (!covers.length) {
+    throw new Error(`"${picked.name}" does not hold any AppMarketData folder. Pick AppMarketData, `
+      + 'or one of AppMarketData-External, -Internal or -Limited.');
+  }
   const roots = await getRoots();
   const kept = [];
   for (const r of roots) if (!(await sameEntry(r, picked))) kept.push(r);
   await putRoots([...kept, picked]);
-  return picked;
+  const slots = await getSlots();
+  for (const id of covers) slots[id] = picked.name;
+  await putSlots(slots);
+  return covers;
 }
 
-/** Forget every connected folder. Tabs keep what they already imported. */
-export const forgetFolders = () => putRoots([]);
+/**
+ * Unlink a tier: drop every linked folder that covers it (a whole
+ * AppMarketData link covers all three, so that goes too). Tabs keep the data
+ * they already loaded. Returns the names of the folders dropped.
+ */
+export async function unlinkTier(tierId) {
+  const slots = await getSlots();
+  const name = slots[tierId];
+  const roots = await getRoots();
+  const kept = [];
+  const dropped = [];
+  for (const r of roots) {
+    let covers = (await directoryPermission(r)) === 'granted' ? (await tiersCovered(r)).includes(tierId) : false;
+    if (!covers && name && r.name === name) covers = true;
+    (covers ? dropped : kept).push(r);
+  }
+  await putRoots(kept);
+  const keptNames = new Set(kept.map((r) => r.name));
+  for (const t of TIERS) if (slots[t.id] && !keptNames.has(slots[t.id])) delete slots[t.id];
+  delete slots[tierId];
+  await putSlots(slots);
+  await clearLinks();
+  return dropped.map((r) => r.name);
+}
+
+/** Forget every linked folder. Tabs keep what they already imported. */
+export async function forgetFolders() {
+  await putRoots([]);
+  await putSlots({});
+  await clearLinks();
+}
+
+/** The folder name each tier is linked through, refreshed from the open folders. */
+async function refreshSlots(open, all) {
+  const slots = await getSlots();
+  const lockedNames = new Set(all.filter((r) => !open.includes(r)).map((r) => r.name));
+  const next = {};
+  for (const t of TIERS) {
+    for (const r of open) {
+      if ((await tiersCovered(r)).includes(t.id)) { next[t.id] = r.name; break; }
+    }
+    if (!next[t.id] && slots[t.id] && lockedNames.has(slots[t.id])) next[t.id] = slots[t.id];
+  }
+  if (JSON.stringify(next) !== JSON.stringify(slots)) await putSlots(next);
+  return next;
+}
 
 /**
  * 'none' with nothing connected, 'granted' when every connected folder is
@@ -193,7 +261,7 @@ export async function rootsPermission({ request = false } = {}) {
  *   'error'       found, but the import failed (`message` says why)
  *   'disconnected' the viewer pressed Disconnect on the tab
  */
-export async function syncSource(src, roots, { anyLocked = false, reconnect = false } = {}) {
+export async function syncSource(src, roots, { anyLocked = false, reconnect = false, onFound = null } = {}) {
   // A tab the viewer disconnected stays empty until a folder is chosen again
   // on it, or the viewer clicks Connect / Add on the strip (`reconnect`).
   if (!reconnect) {
@@ -205,6 +273,7 @@ export async function syncSource(src, roots, { anyLocked = false, reconnect = fa
     try { sub = await findSourceFolder(r, src.folder); } catch { sub = null; }
     if (sub) break;
   }
+  if (sub) onFound?.(sub);
 
   if (!sub) {
     // No connected folder holds it, but the tab may have its own folder pick:
@@ -274,7 +343,7 @@ export async function sourceIsStale(id) {
 /**
  * Fill every tab from the connected folders and say what happened.
  * `request` asks Chrome for access (needs a user gesture).
- * @returns {Promise<{ permission: string, sources: Array<{id,label,folder,status,message?}> }>}
+ * @returns {Promise<{ permission: string, slots: Object, sources: Array<{id,label,folder,tier,status,message?}> }>}
  */
 export async function syncSources({ request = false, reconnect = false } = {}) {
   const permission = await rootsPermission({ request });
@@ -283,17 +352,21 @@ export async function syncSources({ request = false, reconnect = false } = {}) {
   for (const r of all) if ((await directoryPermission(r)) === 'granted') open.push(r);
   const anyLocked = open.length < all.length;
 
+  const slots = await refreshSlots(open, all);
   const sources = [];
   const imported = [];
   const touched = [];
+  const found = {};
   for (const src of SOURCES) {
     let res;
-    try { res = await syncSource(src, open, { anyLocked, reconnect }); }
+    const onFound = (sub) => { found[src.folder] = sub; };
+    try { res = await syncSource(src, open, { anyLocked, reconnect, onFound }); }
     catch (err) { res = { status: 'error', message: err?.message || String(err) }; }
     if (res.imported) imported.push(src.id);
     if (res.imported || res.newFolder) touched.push(src.id);
     sources.push({
-      id: src.id, label: src.label, folder: src.folder, status: res.status, message: res.message,
+      id: src.id, label: src.label, folder: src.folder, tier: tierOfFolder(src.folder)?.id || null,
+      status: res.status, message: res.message,
       stale: Boolean(res.stale), unchecked: Boolean(res.unchecked), imported: Boolean(res.imported),
     });
   }
@@ -301,6 +374,7 @@ export async function syncSources({ request = false, reconnect = false } = {}) {
   // tab that is already open should now re-check with this visit's access.
   // Nothing else: the strip re-runs this on every window focus, and an
   // announcement makes the open tab reload what it shows.
+  await addLinks(found);
   announceSources(touched);
-  return { permission, sources, imported };
+  return { permission, sources, imported, slots };
 }

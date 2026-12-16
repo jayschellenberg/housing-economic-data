@@ -1,7 +1,9 @@
 /*
- * market-data-bar.js — the "Connect AppMarketData folder" strip under the Local
- * Data tab bar. One pick (or one "Allow" on later visits) fills every Local
- * Data tab the viewer has access to; see market-data.js for the rules.
+ * market-data-bar.js — the "Data folders" section under the Local Data tab
+ * bar: one box per permission tier (External, Internal, Limited), each linked
+ * once, or the whole AppMarketData folder linked at a stroke. The links (and
+ * one "Allow" on later visits) fill every Local Data tab the viewer has
+ * access to; see market-data.js for the rules.
  *
  * Chrome / Edge only: without the File System Access API a browser cannot keep
  * a folder between visits, so the strip removes itself there and each tab's own
@@ -9,8 +11,8 @@
  */
 
 import {
-  fsAccessSupported, storeAvailable, connectFolder, forgetFolders,
-  syncSources, getRoots, sourceIsStale,
+  fsAccessSupported, storeAvailable, connectFolder, forgetFolders, unlinkTier,
+  syncSources, sourceIsStale, TIERS,
 } from './market-data.js';
 
 // The tab buttons each source feeds. Cap Rates vs Interest reads the Cap
@@ -43,16 +45,14 @@ export function initMarketDataBar() {
     $error: document.getElementById('md-error'),
     $connect: document.getElementById('md-connect'),
     $allow: document.getElementById('md-allow'),
-    $add: document.getElementById('md-add'),
     $forget: document.getElementById('md-forget'),
     $list: document.getElementById('md-list'),
-    $folders: document.getElementById('md-folders'),
+    $slots: document.getElementById('md-slots'),
   };
-  ui.$connect.addEventListener('click', () => run(async () => { await connectFolder(); return syncSources({ reconnect: true }); }));
-  ui.$add.addEventListener('click', () => run(async () => { await connectFolder(); return syncSources({ reconnect: true }); }));
+  ui.$connect.addEventListener('click', () => link());
   ui.$allow.addEventListener('click', () => run(() => syncSources({ request: true })));
   ui.$forget.addEventListener('click', async () => {
-    const ok = window.confirm('Forget the connected AppMarketData folder in this browser? '
+    const ok = window.confirm('Unlink every data folder in this browser? '
       + 'Each Local Data tab keeps the data it already loaded, and nothing on disk changes.');
     if (!ok) return;
     await forgetFolders();
@@ -112,6 +112,28 @@ function paintFlags() {
     $link.classList.toggle('md-stale', stale.size > 0);
     $link.dataset.staleCount = String(stale.size);
   }
+}
+
+/** Pick a folder for a tier box (or the whole AppMarketData) and fill the tabs. */
+function link(tier = null) {
+  return run(async () => {
+    const covers = await connectFolder();
+    const res = await syncSources({ reconnect: true });
+    if (tier && !covers.includes(tier.id)) {
+      const got = TIERS.filter((t) => covers.includes(t.id)).map((t) => t.label).join(' and ');
+      res.note = `That folder holds ${got}, not ${tier.label}; it is linked there instead.`;
+    }
+    return res;
+  });
+}
+
+async function unlink(tier) {
+  const others = TIERS.filter((t) => t.id !== tier.id && lastResult?.slots?.[t.id]
+    && lastResult.slots[t.id] === lastResult.slots[tier.id]).map((t) => t.label);
+  const also = others.length ? ` The same folder also covers ${others.join(' and ')}, so that is unlinked too.` : '';
+  if (!window.confirm(`Unlink ${tier.name} in this browser?${also} `
+    + 'Tabs keep the data they already loaded, and nothing on disk changes.')) return;
+  await run(async () => { await unlinkTier(tier.id); return syncSources(); });
 }
 
 async function run(job) {
@@ -177,6 +199,58 @@ function renderList(sources) {
   }
 }
 
+/** The tab names a tier feeds, from the source list ('Cap Rates, FCC Farmland, …'). */
+function tierTabs(tier, sources) {
+  const names = sources.filter((s) => s.tier === tier.id).map((s) => s.label.replace(/ \(.*\)$/, ''));
+  return [...new Set(names)];
+}
+
+function renderSlots(slots, sources, permission) {
+  ui.$slots.textContent = '';
+  for (const tier of TIERS) {
+    const via = slots[tier.id];
+    const mine = sources.filter((s) => s.tier === tier.id);
+    const loaded = mine.filter((s) => s.status === 'loaded' || s.status === 'own-folder').length;
+    const box = document.createElement('div');
+    box.className = `md-slot rounded border px-3 py-2 ${via ? 'border-emerald-300 bg-emerald-50' : 'border-neutral-300'}`;
+    box.dataset.tier = tier.id;
+
+    const head = document.createElement('div');
+    head.className = 'flex items-baseline justify-between gap-2';
+    const title = document.createElement('span');
+    title.className = 'font-medium';
+    title.textContent = tier.label;
+    const state = document.createElement('span');
+    state.className = `md-slot-state text-xs ${via ? 'text-emerald-800' : 'text-neutral-500'}`;
+    state.textContent = !via ? 'Not linked'
+      : permission === 'prompt' ? 'Linked · needs Allow'
+        : mine.length ? `Linked · ${loaded} of ${mine.length} loaded` : 'Linked';
+    head.append(title, state);
+
+    const folder = document.createElement('p');
+    folder.className = 'text-xs text-neutral-600';
+    const code = document.createElement('code');
+    code.textContent = tier.name;
+    folder.append(code);
+    if (via && via !== tier.name) folder.append(` · through ${via}`);
+
+    const tabs = document.createElement('p');
+    tabs.className = 'text-xs text-neutral-500 mt-0.5';
+    const names = tierTabs(tier, sources);
+    tabs.textContent = names.length ? names.join(', ') : 'Sales data; no tab on this site reads it yet.';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = via ? 'mt-1 text-xs underline text-neutral-600'
+      : 'mt-1 text-xs bg-accent-500 hover:bg-accent-600 text-white rounded px-2 py-0.5';
+    btn.textContent = via ? 'Unlink' : `Link ${tier.label} folder`;
+    btn.addEventListener('click', () => (via ? unlink(tier) : link(tier)));
+
+    box.append(head, folder, tabs, btn);
+    ui.$slots.append(box);
+  }
+}
+
 async function render(result) {
   const { permission, sources } = result;
   lastResult = result;
@@ -185,28 +259,26 @@ async function render(result) {
   paintFlags();
   const active = activeLocalTab();
   if (active) watchTab(active);
-  const roots = await getRoots();
-  show(ui.$connect, permission === 'none' || permission === 'denied');
+  const slots = result.slots || {};
+  const linked = TIERS.filter((t) => slots[t.id]).length;
   show(ui.$allow, permission === 'prompt');
-  show(ui.$add, permission !== 'none');
+  show(ui.$connect, linked < TIERS.length);
   show(ui.$forget, permission !== 'none');
 
-  ui.$folders.textContent = roots.length
-    ? `Connected folder${roots.length === 1 ? '' : 's'}: ${roots.map((r) => r.name).join(', ')}`
-    : '';
-
+  renderSlots(slots, sources, permission);
   renderList(sources);
 
   if (permission === 'none') {
-    setStatus('Load every Local Data tab you have access to with one folder pick.');
+    setStatus('Link each folder once and every Local Data tab loads from it.');
   } else if (permission === 'prompt') {
-    setStatus('Your AppMarketData folder is remembered. Chrome needs one click to open it for this visit.');
+    setStatus('Your linked folders are remembered. Chrome needs one click to open them for this visit.');
   } else if (permission === 'denied') {
-    setStatus('Chrome blocked access to the connected folder. Connect it again.');
+    setStatus('Chrome blocked access to a linked folder. Unlink it and link it again.');
   } else {
     const ok = sources.filter((s) => s.status === 'loaded' || s.status === 'own-folder').length;
-    setStatus(`AppMarketData connected: ${ok} of ${sources.length} Local Data sources.`);
+    setStatus(`${linked} of ${TIERS.length} linked · ${ok} of ${sources.length} Local Data sources loaded.`);
   }
+  if (result.note) setStatus(`${ui.$status.textContent} ${result.note}`);
   if (stale.size) {
     const names = sources.filter((s) => stale.has(s.id)).map((s) => s.label).join(', ');
     setStatus(`${ui.$status.textContent} Newer file waiting: ${names}.`);

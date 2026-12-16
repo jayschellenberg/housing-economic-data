@@ -16,6 +16,12 @@
  *                     subfolder (the store steps down to it); read it now.
  *                     Shown only while no folder is connected: to switch
  *                     folders, Disconnect first.
+ *   Linked            when the tab reads the folder the Data folders section
+ *                     linked (market-data-links.js), the panel says so and
+ *                     hides Choose folder and Disconnect: links are managed in
+ *                     one place. "Use a different folder…" still lets the
+ *                     viewer pick one for this tab alone, and a tab on a
+ *                     folder of its own offers "Use the linked folder" back.
  *   Reload folder     re-read the saved folder (asks Chrome once if needed).
  *   Disconnect        forget the data and the folder on this tab. It sticks:
  *                     the AppMarketData strip does not refill a tab the viewer
@@ -37,6 +43,7 @@
  */
 
 import { announceSources } from './market-data-channel.js';
+import { linkState } from './market-data-links.js';
 
 /** '2026-12-02T14:05:00Z' → 'Dec 2, 2026, 2:05 p.m.' (local time). */
 export function readLabel(iso) {
@@ -104,6 +111,7 @@ export function createFolderPanel(o) {
   let checkBtn = null;     // "Check for new data", when Chrome wants a click first
   let lastCheck = 0;
   let userOpen = null;     // the viewer's own open/closed choice this visit, once they make one
+  let link = { linked: false }; // how the tab's folder relates to the Data folders links
   const clock = () => new Date().toLocaleTimeString('en-CA', { hour: 'numeric', minute: '2-digit' });
 
   const showError = (msg) => {
@@ -111,8 +119,29 @@ export function createFolderPanel(o) {
     el.error.textContent = msg || '';
     el.error.hidden = !msg;
   };
-  const noDataText = () => `No ${o.what} is published with this site. Choose the firm's shared AppMarketData folder `
-    + `or its ${o.folder} subfolder. The data stays in this browser — it is not uploaded.`;
+  const noDataText = () => (link.link
+    ? `No ${o.what} is held yet. ${link.tier} is linked under Data folders at the top of Local Data: `
+      + 'use the linked folder, or allow access there.'
+    : `No ${o.what} is published with this site. Link the firm's AppMarketData folders once under Data folders `
+      + `at the top of Local Data, or choose the ${o.folder} folder for this tab alone. `
+      + 'The data stays in this browser — it is not uploaded.');
+  const linkedText = () => `Linked through ${link.tier} (Data folders, top of Local Data).`;
+
+  // Extra buttons, beside Reload / Disconnect: pick a folder for this tab
+  // alone while it is linked, or go back to the linked folder.
+  const extraButton = (text, role) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.role = role;
+    b.className = 'text-xs underline text-neutral-600';
+    b.textContent = text;
+    b.hidden = true;
+    (el.clear || el.rescan)?.after(b);
+    return b;
+  };
+  const otherBtn = o.store.fsAccessSupported() && (el.clear || el.rescan) ? extraButton('Use a different folder…', 'other-folder') : null;
+  const relinkBtn = o.store.fsAccessSupported() && o.store.saveDirectory && (el.clear || el.rescan)
+    ? extraButton('Use the linked folder', 'relink-folder') : null;
 
   const isOpen = () => (userOpen ?? !loaded);
 
@@ -153,7 +182,7 @@ export function createFolderPanel(o) {
       const note = o.note?.(manifest);
       text = manifest?.no_handle
         ? ['Held in this browser only; choose the folder again to load an update.', note].filter(Boolean).join(' ')
-        : ['Held in this browser only.', note, checkNote].filter(Boolean).join(' ');
+        : [link.linked ? linkedText() : 'Held in this browser only.', note, checkNote].filter(Boolean).join(' ');
     }
     el.status.textContent = text;
   }
@@ -161,11 +190,15 @@ export function createFolderPanel(o) {
   function render() {
     const open = isOpen();
     if (o.store.fsAccessSupported()) {
-      // Choose folder only while nothing is connected; Reload only when a folder is saved.
-      if (el.pick) el.pick.hidden = loaded && hasFolder;
+      // Choose folder only while nothing is connected (and nothing is linked);
+      // Reload only when a folder is saved.
+      if (el.pick) el.pick.hidden = (loaded && hasFolder) || link.linked;
       if (el.rescan) el.rescan.hidden = !hasFolder;
     }
-    if (el.clear) el.clear.hidden = !loaded;
+    // A linked tab is unlinked under Data folders, not here.
+    if (el.clear) el.clear.hidden = !loaded || link.linked;
+    if (otherBtn) otherBtn.hidden = !link.linked;
+    if (relinkBtn) relinkBtn.hidden = link.linked || !link.link;
     if (el.body) el.body.hidden = !open;
     if (el.toggle) el.toggle.setAttribute('aria-expanded', String(open));
     renderSummary();
@@ -174,9 +207,15 @@ export function createFolderPanel(o) {
   }
 
   /** Re-read the store, redraw the tab, and bring the panel up to date. */
+  async function readLink(saved) {
+    link = o.store.fsAccessSupported() ? await linkState(o.folder, saved).catch(() => ({ linked: false })) : { linked: false };
+  }
+
   async function refresh() {
     loaded = !!(await o.reload());
-    hasFolder = o.store.fsAccessSupported() && !!(await o.store.getSavedDirectory().catch(() => null));
+    const saved = o.store.fsAccessSupported() ? await o.store.getSavedDirectory().catch(() => null) : null;
+    hasFolder = !!saved;
+    await readLink(saved);
     manifest = loaded ? await o.store.getManifest() : null;
     if (!loaded) { checkNote = ''; flag = ''; }
     render();
@@ -252,6 +291,30 @@ export function createFolderPanel(o) {
     checkBtn = null;
     await refresh();
     announceSources(o.announce || []);
+  });
+  otherBtn?.addEventListener('click', async () => {
+    showError('');
+    try { await runImport(await o.store.pickDirectory(), { force: true }); } catch (err) { fail(err); }
+  });
+  relinkBtn?.addEventListener('click', async () => {
+    showError('');
+    try {
+      const h = link.link;
+      if (!h) return;
+      if ((await o.store.directoryPermission(h, { request: true })) !== 'granted') {
+        showError('Access to the linked folder was not granted.');
+        return;
+      }
+      await o.store.saveDirectory(h);
+      await runImport(h, { force: true });
+    } catch (err) { fail(err); }
+  });
+  // The Data folders section linked or unlinked something.
+  window.addEventListener('hed:links-changed', async () => {
+    const saved = o.store.fsAccessSupported() ? await o.store.getSavedDirectory().catch(() => null) : null;
+    hasFolder = !!saved;
+    await readLink(saved);
+    render();
   });
   el.toggle?.addEventListener('click', () => {
     userOpen = !isOpen();
