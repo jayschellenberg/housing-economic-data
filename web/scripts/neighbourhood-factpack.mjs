@@ -62,8 +62,12 @@ const mdTable = (t) => !t ? '' : [
   t.note ? `\n_${t.note}_` : '', ''].join('\n');
 
 function zoningFor(csd) {
+  // Match name AND kind: the City of Thompson and the RM of Thompson share a name.
   const want = fold(baseName(csd.name));
-  const z = zoning.find(m => fold(m.label.replace(/^(City|Town|Village|RM|Municipality|Rural Municipality|LGD) of /i, '')) === want);
+  const code = (csd.name.match(/\(([A-Z]+)\)\s*$/) || [])[1];
+  const KIND = { CY: /^City of/i, T: /^Town of/i, VL: /^Village of/i, RM: /^(RM|Rural Municipality|Municipality) of/i, MU: /^(Municipality|RM) of/i, LGD: /^(LGD|Local Government District) of/i };
+  const z = zoning.find(m => fold(m.label.replace(/^(City|Town|Village|RM|Municipality|Rural Municipality|LGD|Local Government District) of /i, '')) === want
+    && (!KIND[code] || KIND[code].test(m.label)));
   if (!z) return '_No by-law in the Zoning registry for this municipality._\n';
   const cur = z.currency || {};
   const byCat = {};

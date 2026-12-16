@@ -51,7 +51,7 @@ straight from the website into a Word report, so it must be final, report-ready 
   asks: planning district and anything specific the plan sets (see house rules); servicing type (piped water and sewer,
   lagoon or mechanical plant) and its capacity with a time horizon; the main economic risk; regional
   (economic region) versus Manitoba unemployment with month and year (Statistics Canada Labour Force
-  Survey, table 14-10-0387 or 14-10-0293, latest month available); main highways and what they
+  Survey, table 14-10-0462, three-month moving average, not seasonally adjusted, latest month; compare with Manitoba on the same basis); main highways and what they
   connect; main environmental hazard and the protection in place (e.g. ring dikes, Red River
   Floodway, designated flood area); where commercial and industrial uses are (named streets,
   corridors, industrial parks) and where new development is occurring; life-cycle stage.
@@ -111,3 +111,27 @@ Write ONE JSON file (UTF-8) to the output path given in your task, with exactly 
 A section's text may hold several short paragraphs separated by a blank line ("\n\n"), each of two
 to four sentences. Then reply with three lines only: the output path, the word count of the core
 narrative including headings, and the number of verify items.
+
+## Running the full set (six-monthly rebuild)
+
+First run: 2026-12-16, 187 areas (99 RM/MU, 34 urban CSDs over 500, 54 unincorporated
+centres over 500; First Nations reserves, unorganized territory and Winnipeg excluded).
+
+1. Targets: every RM/MU, every CY/T/VL/LGD over 500 (2021 population), and every community in
+   `web/scripts/data/mb_communities.json` with `census.pop21` over 500 that is not itself an
+   urban CSD and not `ambiguous`. Drop "Portage" (= Portage la Prairie).
+2. Fact packs: `node web/scripts/neighbourhood-factpack.mjs <out>/factpacks <targets...>`.
+3. Agents: one per group of three neighbouring areas (about 180k tokens and 6 minutes a group;
+   about 10 running at once). Each writes `<id>.json` and runs `checkWriteup` on it.
+4. Before launching, fetch the shared figures ONCE and put them in the agents' task file:
+   - Unemployment: table 14-10-0462 (3MMA, unadjusted), every Manitoba economic region and
+     Manitoba itself, latest month. Query the WDS API ONE coordinate per call
+     (`getDataFromCubePidCoordAndLatestNPeriods`, coordinate `<geo>.8.1.0.0.0.0.0.0.0`; Manitoba
+     geo 48, Southeast 49, South Central and North Central 50, Southwest 51, Winnipeg 52,
+     Interlake 53, Parklands and North 54). Batched coordinates come back OUT OF ORDER.
+   - Capital Planning Region membership: read the regulation M.R. 84/2025 as amended
+     (web2.gov.mb.ca/laws/regs/current/084-2025.php). The gov.mb.ca CPR web page lagged it.
+5. After the run: re-run `checkWriteup` on every record, check every unemployment sentence
+   against the figures, and grep CPR statements against the regulation.
+6. Copy the records to `AppMarketData-Internal\Neighbourhood\skill\` and run
+   `node web/scripts/build-neighbourhood.mjs`.
