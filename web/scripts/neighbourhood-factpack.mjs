@@ -105,6 +105,23 @@ function facilitiesFor(c) {
   ].filter(v => v != null).join('\n');
 }
 
+// Services in the municipality's other communities: an RM's main centre can be a
+// hamlet (Armstrong reads Narcisse) while the school, store or clinic is elsewhere
+// (Inwood). One line per community that has any of the rubric's services.
+function otherCommunities(csdUid, self) {
+  const KEYS = { grocery: 'grocery', bank: 'bank or credit union', clinic: 'clinic', hospital: 'hospital', school_hs: 'school to Grade 12', pharmacy: 'pharmacy', police: 'police' };
+  const has = (v) => (Array.isArray(v) ? v.length : Number(v) || 0) > 0;
+  const rows = communities.filter(x => x.csd === csdUid && x !== self).map(x => {
+    const f = x.facilities || {};
+    const got = Object.entries(KEYS).filter(([k]) => has(f[k]))
+      .map(([k, label]) => Array.isArray(f[k]) ? `${label} (${f[k].join('; ')})` : label);
+    return got.length ? `- ${x.name}: ${got.join(', ')}` : null;
+  }).filter(Boolean);
+  return rows.length
+    ? ['', '**Other communities in the municipality** (same sources; may be incomplete)', '', ...rows, ''].join('\n')
+    : '';
+}
+
 const plain = (blocks) => blocks.map(b => b.type === 'heading' ? `\n### ${b.text}` : b.type === 'bullet' ? `- ${b.text}` : b.type === 'para' ? b.text : '').join('\n');
 
 mkdirSync(outDir, { recursive: true });
@@ -132,7 +149,7 @@ for (const t of targets) {
     mdTable(nar.table), mdTable(nar.industryTable),
     ind?.commute ? mdTable(commuteTable(csd.name, ind.commute, period)) : '',
     '## Highways and distance (Manitoba Road Network 2023)', '', highwaysFor(csd),
-    '## Services and facilities', '', facilitiesFor(self),
+    '## Services and facilities', '', facilitiesFor(self), isCommunity ? '' : otherCommunities(csd.uid, self),
     '## Zoning (site Zoning registry, from the municipal by-law)', '', zoningFor(csd),
     '## Data-built write-up currently on the site (for reference; rewrite, do not copy)', plain(nar.blocks), '',
   ].join('\n');

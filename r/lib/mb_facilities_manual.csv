@@ -1,0 +1,10 @@
+# Facilities OpenStreetMap is missing, checked by hand. r/33 adds each row as a
+# point at the community (src "manual"); a community's count for a group is the
+# larger of the OpenStreetMap, ODHF and manual counts, so if OSM later maps the
+# same place it is not counted twice. group = an r/33 facility group (grocery,
+# store, bank, clinic, hospital, pharmacy, ...). Re-check at each rebuild.
+community,group,name,address,source,url,checked
+Gilbert Plains,grocery,Family Foods,23 Main St N,Circulaire en ligne store directory,https://www.circulaire-en-ligne.ca/annuaire/MB/family-foods/gilbert-plains-23-main-st-n,2026-12-16
+Gilbert Plains,bank,Fusion Credit Union,36 Main Street N,Fusion Credit Union branch list,https://fusioncu.com/ways-to-bank/find-a-branch/,2026-12-16
+Rorketon,grocery,ConvenienceCorner,,RM of Lakeshore business directory (listed under Grocery),https://www.rmoflakeshore.ca/yourcommunity/directory/rorketon,2026-12-16
+Rorketon,bank,Fusion Credit Union,691 Main Street,Fusion Credit Union branch list,https://fusioncu.com/ways-to-bank/find-a-branch/,2026-12-16
