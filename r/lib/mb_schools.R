@@ -10,16 +10,52 @@
 # and faith-board schools (a small private K-12 would make Mitchell a "Grade 12"
 # community), adult / evening / virtual / home / institutional listings, and
 # Hutterite colony schools — those use a nearby town's mailing address (Dominion City)
-# and would credit that town with a high school it doesn't have.
+# and would credit that town with a high school it doesn't have. Most colony
+# schools are NOT named "colony" (Meadow Lane School, mailing town Rosser), so a
+# school also counts as a colony school when its address says "Colony", when its
+# name is a colony's on the Manitoba Historical Society list
+# (mb_hutterite_colonies.txt), starts at K and is not named after its own
+# mailing town (Springfield Collegiate, grades 9-12, and Miami School stay), or
+# when it shares its town and post-office box with one of those, or when it is
+# on SCHOOL_COLONY_IDS below.
 
 SCHOOL_DIR_URL <- "https://web.gov.mb.ca/school/school?action=district"
 SCHOOL_SKIP_DIVISIONS <- c("0169", "0163", "0177", "0176", "0125", "0104", "0115",  # adult, virtual, home, institutional …
                            "0107", "0197", "0198", "0165")                         # independent, non-funded, faith boards
-SCHOOL_SKIP_NAME <- "colony|adult|alternative|literacy|learning cent|virtual|distance|correspondence"
+SCHOOL_SKIP_NAME <- "colony|adult|alternative|literacy|learning cent|virtual|distance|correspondence|option program|teacher mediated"
+# Colony schools the rules above miss, checked by hand. #1610 Kelsey School:
+# K-12 at a rural road address under a Rosser mailing address, beside Meadow Lane
+# colony's school; Rosser's own school (#1346) teaches K-4.
+SCHOOL_COLONY_IDS <- c("1610")
+
+# The colony list sits beside this file; callers define repo_root (r/33 does).
+mb_colony_names <- function(dir = file.path(get0("repo_root", ifnotfound = "."), "r", "lib")) {
+  f <- file.path(dir, "mb_hutterite_colonies.txt")
+  x <- trimws(readLines(f, encoding = "UTF-8", warn = FALSE))
+  x[nzchar(x) & !startsWith(x, "#")]
+}
+
+# TRUE for colony schools (see the header). `d` needs name, id, town, low, address.
+mb_is_colony_school <- function(d, colonies = mb_colony_names()) {
+  f <- function(s) tolower(gsub("[^A-Za-z]", "", iconv(s, "UTF-8", "ASCII//TRANSLIT")))
+  base <- f(sub("\\s+(School|Collegiate|Elementary)$", "", d$name, ignore.case = TRUE))
+  k <- d$low %in% "K"
+  col <- grepl("colony", d$address, ignore.case = TRUE) |
+    (base %in% f(colonies) & base != f(d$town) & k) |
+    d$id %in% SCHOOL_COLONY_IDS
+  # Colony schools near one town often share a post-office box (Austin: Box 179
+  # for Forest Home, Hidden Valley, Muller and West Plains schools).
+  box <- ifelse(grepl("Box\\s*\\d+", d$address, ignore.case = TRUE), paste(f(d$town), gsub("\\s", "", toupper(sub("^.*?(Box\\s*\\d+).*$", "\\1", d$address, ignore.case = TRUE)))), NA)
+  col | (k & !is.na(box) & box %in% box[col])
+}
 
 mb_school_directory <- function(cache_dir, user_agent = "housing-economic-data") {
   f <- file.path(cache_dir, "mb_schools.csv")
-  if (file.exists(f)) return(read.csv(f, stringsAsFactors = FALSE, encoding = "UTF-8"))
+  if (file.exists(f)) {
+    d <- read.csv(f, stringsAsFactors = FALSE, encoding = "UTF-8", colClasses = c(id = "character"))
+    # Caches written before the address column existed are re-read.
+    if ("address" %in% names(d)) return(mb_school_keep(d))
+  }
   get <- function(body, query = "") {
     tmp <- tempfile(fileext = ".html")
     h <- curl::new_handle(useragent = user_agent, postfields = body)
@@ -42,17 +78,22 @@ mb_school_directory <- function(cache_dir, user_agent = "housing-economic-data")
       g <- regmatches(b, regexpr("Grades:</strong>\\s*[^<]*", b))
       if (!length(g)) next                     # the division office itself
       town <- regmatches(b, regexpr("[^>]*(?=, Manitoba<br)", b, perl = TRUE))
+      addr <- sub('^.*?</div><div>([^<]*)<br.*$', "\\1", b, perl = TRUE)
       gr <- trimws(sub("Grades:</strong>", "", g))
       rows[[length(rows) + 1]] <- data.frame(
         name = trimws(sub("\\s*#\\d+$", "", name)), id = sub(".*#(\\d+)$", "\\1", name),
         town = if (length(town)) trimws(town) else NA_character_,
+        address = if (identical(addr, b)) NA_character_ else trimws(addr),
         low = sub("\\s*to.*$", "", gr), high = suppressWarnings(as.integer(sub("^.*to\\s*", "", gr))),
         division = code, stringsAsFactors = FALSE)
     }
     Sys.sleep(0.5)
   }
   d <- do.call(rbind, rows)
-  d <- d[!duplicated(d$id) & !grepl(SCHOOL_SKIP_NAME, d$name, ignore.case = TRUE), ]
+  d <- d[!duplicated(d$id), ]
   write.csv(d, f, row.names = FALSE, fileEncoding = "UTF-8")
-  d
+  mb_school_keep(d)
 }
+
+# The cache keeps every listing; the name and colony rules apply on each read.
+mb_school_keep <- function(d) d[!grepl(SCHOOL_SKIP_NAME, d$name, ignore.case = TRUE) & !mb_is_colony_school(d), ]
