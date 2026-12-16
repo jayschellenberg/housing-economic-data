@@ -518,7 +518,7 @@ export function buildCapVsInterest(shards, rangeRef, { container = '#cvi-grid', 
       $status.textContent = rows
         ? 'The loaded cap-rate data has no rows for the chosen firm.'
         : 'No cap-rate data is published with this site. It is read from the same local folder the ' +
-          'Cap Rates tab uses (Local Data › Cap Rates › Choose folder) and stays in this browser only.';
+          'Cap Rates tab uses (link External under Local Data › Data folders) and stays in this browser only.';
       return;
     }
 

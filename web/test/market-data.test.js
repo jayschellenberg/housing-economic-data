@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findSourceFolder, syncSource, SOURCES } from '../src/market-data.js';
+import { findSourceFolder, syncSource, SOURCES, tiersCovered, TIERS } from '../src/market-data.js';
 
 // Minimal FileSystemDirectoryHandle stand-in: { name, kind, entries(),
 // isSameEntry(), queryPermission() }.
@@ -181,5 +181,44 @@ describe('syncSource', () => {
   it('reports an import failure without throwing', async () => {
     const res = await syncSource(src(fakeStore({ fail: 'bad file' })), [amd]);
     expect(res).toEqual({ status: 'error', message: 'bad file' });
+  });
+});
+
+describe('tiersCovered', () => {
+  const ext = dir('AppMarketData-External', [dir('CapRates')]);
+  const int = dir('AppMarketData-Internal', [dir('Zoning')]);
+  const lim = dir('AppMarketData-Limited', [dir('SalesData')]);
+  it('a tier folder covers only itself', async () => {
+    expect(await tiersCovered(int)).toEqual(['internal']);
+  });
+  it('AppMarketData covers every tier it holds', async () => {
+    expect(await tiersCovered(dir('AppMarketData', [ext, int, lim]))).toEqual(['external', 'internal', 'limited']);
+  });
+  it('looks through a folder above AppMarketData', async () => {
+    expect(await tiersCovered(dir('SharedInfo', [dir('AppMarketData', [ext])]))).toEqual(['external']);
+  });
+  it('counts app folders gathered straight into a folder', async () => {
+    expect(await tiersCovered(amd)).toEqual(['external', 'internal', 'limited']);
+  });
+  it('covers nothing for an unrelated folder', async () => {
+    expect(await tiersCovered(dir('Downloads', [dir('Photos')]))).toEqual([]);
+  });
+});
+
+describe('TIERS', () => {
+  it('places every tab folder in exactly one tier', () => {
+    for (const s of SOURCES) {
+      expect(TIERS.filter((t) => t.folders.includes(s.folder)).length, s.folder).toBe(1);
+    }
+  });
+});
+
+describe('syncSource onFound', () => {
+  it('reports the subfolder it found, even for a tab on its own folder', async () => {
+    const own = dir('MyCapRates');
+    const store = fakeStore({ saved: own, data: { x: 1 } });
+    let found = null;
+    await syncSource(src(store), [amd], { onFound: (h) => { found = h; } });
+    expect(found).toBe(capRates);
   });
 });

@@ -132,6 +132,7 @@ const bothStores = {
     return handle;
   },
   getSavedDirectory: async () => (await rcStore.getSavedDirectory()) || (await ydStore.getSavedDirectory()),
+  async saveDirectory(handle) { await rcStore.saveDirectory(handle); await ydStore.saveDirectory(handle); },
   importFromDirectory: (h, o) => eachStore(st => st.importFromDirectory(h, o)),
   importFromFileList: (files) => eachStore(st => st.importFromFileList(files)),
   async checkForUpdates(h) {
