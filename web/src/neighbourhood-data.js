@@ -2,7 +2,11 @@
 // editable sections, saved edits laid over the generated text, and the
 // plain-text / Word shapes. No DOM, so it is unit-tested directly.
 
-export const NOTES_HEADING = 'Appraiser notes (to complete)';
+import { H, WORKFILE_HEADINGS } from './area-sections.js';
+
+// The appraiser's to-do list (was "Appraiser notes (to complete)").
+export const NOTES_HEADING = H.gaps;
+export { WORKFILE_HEADINGS };
 
 /** Narrative blocks → [{ heading, text }]; bullets join as "• " lines. */
 export function sectionsOf(blocks = []) {
@@ -54,13 +58,15 @@ export function plainText(title, sections) {
 
 /**
  * The whole write-up as one paragraph for a single Excel cell: no title, no
- * headings, no line breaks or tabs (Excel splits pasted text on those). Bullet
+ * headings, no line breaks or tabs (Excel splits pasted text on those), and no
+ * Assumptions or Sources (work-file only). Bullet
  * lines still holding a "[...]" placeholder (unfilled appraiser notes) are left
  * out; filled-in ones are kept as sentences.
  */
 export function oneParagraph(sections) {
   const parts = [];
   for (const s of sections) {
+    if (s.heading === H.assumptions || s.heading === H.sources) continue;
     for (let line of String(s.text || '').split(/\n+/)) {
       line = line.replace(/^\s*•\s*/, '').replace(/\s+/g, ' ').trim();
       if (!line || /\[[^\]]*\]/.test(line)) continue;
@@ -70,11 +76,14 @@ export function oneParagraph(sections) {
   return parts.join(' ');
 }
 
-/** Word-export blocks (word-export.js has no bullet type: "•" lines stay paras). */
+/**
+ * Word-export blocks (word-export.js has no bullet type: "•" lines stay paras).
+ * `notes: false` leaves out the work-file sections (Assumptions, Sources, Data gaps).
+ */
 export function wordBlocks(title, sections, { notes = true } = {}) {
   const blocks = [{ type: 'heading', text: title }];
   for (const s of sections) {
-    if (!notes && s.heading === NOTES_HEADING) continue;
+    if (!notes && WORKFILE_HEADINGS.includes(s.heading)) continue;
     blocks.push({ type: 'heading', text: s.heading });
     for (const p of s.text.split(/\n+/).map(t => t.trim()).filter(Boolean)) blocks.push({ type: 'para', text: p });
   }

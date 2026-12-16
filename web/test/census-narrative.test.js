@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { H, CONCLUSION_STUB, demographicLeadIn } from '../src/area-sections.js';
 import { buildCensusNarrative, regionStats, ratioPhrase, growthPhrase, proseName, landUsePara, planPara, schoolsHealthPara, vintageSentence, developmentPara } from '../src/census-narrative.js';
 
 const YEARS = ['2006', '2011', '2016', '2021'];
@@ -84,22 +85,9 @@ describe('buildCensusNarrative — general prose', () => {
   it('never states population counts, dollar figures or percentages', () => {
     expect(text).not.toMatch(/17,806|\$\d|\d%/);
   });
-  it('reads long-run growth against benchmarks covering the same span', () => {
-    expect(text).toContain('Over the past fifteen years, the population has grown strongly, faster than the province.');
-  });
-  it('contrasts a declining subject with growing benchmarks', () => {
-    const shrinking = { ...steinbach, name: 'Oldtown', trends: { '2016': trend(10000), '2021': trend(9500) } };
-    const { blocks: b } = buildCensusNarrative({ subject: shrinking, benchmarks: [manitoba], years: YEARS, period: '2021' });
-    expect(paras(b)).toContain('Between the last two censuses, the population has declined, while the province continued to grow.');
-  });
-  it('flags a latest census that runs against a stable long-run trend', () => {
-    const dip = { ...steinbach, name: 'Lakeside', trends: { '2006': trend(1000), '2016': trend(1080), '2021': trend(1050) } };
-    const { blocks: b } = buildCensusNarrative({ subject: dip, benchmarks: [], years: YEARS, period: '2021' });
-    expect(paras(b)).toContain('the population has remained essentially stable, with a slight decline in the most recent census period.');
-  });
-  it('groups incomes, values and rents that read the same', () => {
-    expect(text).toContain('Household incomes are below the provincial and Winnipeg CMA levels, ' +
-      'while home values and rents are broadly in line with the provincial level but below the Winnipeg CMA level.');
+  it('leaves growth, age, incomes, values and rents to the census table (skill)', () => {
+    expect(text).not.toMatch(/population has|older than|younger than|Household incomes|home values/);
+    expect(text).toContain(demographicLeadIn());
   });
   it('describes the housing mix and age in words', () => {
     expect(text).toContain('Housing is largely owner-occupied and consists of a mix of single-family homes and multi-unit dwellings.');
@@ -108,20 +96,22 @@ describe('buildCensusNarrative — general prose', () => {
   it('keeps tables and prose in Area 1/2/3 order', () => {
     const r = buildCensusNarrative({ subject: steinbach, benchmarks: [wpgCma, manitoba], years: YEARS, period: '2021' });
     expect(r.table.columns).toEqual(['Steinbach', 'Winnipeg CMA', 'Manitoba']);
-    expect(paras(r.blocks)).toContain('Household incomes are below the Winnipeg CMA and provincial levels');
   });
   it('supporting table carries the numbers but no population count', () => {
     expect(table.columns).toEqual(['Steinbach', 'Manitoba', 'Winnipeg CMA']);
     expect(table.rows.map(r => r.area)).not.toContain('Population (2021)');
     expect(table.rows[0]).toEqual({ area: 'Population change, 2016–2021', values: ['+12.5%', '+5.0%', '+7.2%'] });
-    expect(table.rows[2].values[0]).toBe('$72,500');
+    expect(table.rows[2].area).toBe('Median age (2021)');
+    expect(table.rows[3].values[0]).toBe('$72,500');
   });
   it('drops sentences without data, never printing **', () => {
     const { blocks: b16 } = buildCensusNarrative({ subject: steinbach, benchmarks: [manitoba], years: YEARS, period: '2016' });
     expect(paras(b16)).not.toContain('**');
     expect(paras(b16)).not.toContain('Household incomes');     // subject has no 2016 demo at all
     const single = { name: 'Newtown', level: 'CSD', trends: { '2021': trend(900) }, demo: {} };
-    expect(paras(buildCensusNarrative({ subject: single, benchmarks: [manitoba], years: YEARS, period: '2021' }).blocks)).toBe('');
+    // Only the census lead-in and the conclusion placeholder are left.
+    expect(paras(buildCensusNarrative({ subject: single, benchmarks: [manitoba], years: YEARS, period: '2021' }).blocks))
+      .toBe(`${demographicLeadIn()}\n${CONCLUSION_STUB}`);
   });
 
   describe('local economy (census_industry.json)', () => {
@@ -137,7 +127,7 @@ describe('buildCensusNarrative — general prose', () => {
 
     it('names leading sectors and the standout drivers in words', () => {
       // manufacturing LQ = 30/15 = 2.0 (driver); agriculture 5/4 = 1.25 (under LQ_MIN)
-      expect(paras(b)).toContain('Employment is led by health care, manufacturing and retail. ' +
+      expect(paras(b)).toContain('Based on Statistics Canada information, employment is led by health care, manufacturing and retail. ' +
         'The local economy leans on manufacturing, which is notably more prominent than across the province.');
     });
     it('says diversified when nothing stands out; omits without data', () => {
@@ -168,7 +158,7 @@ describe('buildCensusNarrative — general prose', () => {
       const r = run(ind([50, 300, 250, 400]), { services: { checked: [], employers: ['District hospital', ' School division ', ''] } });
       expect(paras(r.blocks)).toContain('Major local employers include District hospital and School division.');
       expect(bullets(r.blocks)).not.toMatch(/Major employers/);
-      expect(bullets(b)).toMatch(/^Major employers/);
+      expect(bullets(b)).toMatch(/^Major employers/m);
     });
     it('keeps the industry table with exact shares', () => {
       expect(industryTable.rows[0]).toEqual({ area: 'Labour force aged 15+', values: ['1,000', '10,000', '**'] });
@@ -182,22 +172,23 @@ describe('buildCensusNarrative — general prose', () => {
 
     it('rounds the Winnipeg distance to 5 km and names only the PTHs', () => {
       const t = run(hw({ through: ['PTH 12', 'PTH 52', 'PR 311'], nearby: [{ route: 'PR 303', km: 2.5, dir: 'south' }], wpgKm: 34, wpgDir: 'southeast' }));
-      expect(t).toContain('Steinbach is located roughly 35 km southeast of Winnipeg and is served by PTH 12 and PTH 52.');
+      expect(t).toContain('Steinbach is located roughly 35 km southeast of Winnipeg.');
+      expect(t).toContain('Steinbach is served by PTH 12 and PTH 52.');
       expect(t).not.toContain('PR 303');
     });
     it('names the main town the distance is measured from when it differs', () => {
       expect(run(hw({ through: ['PTH 52'], nearby: [], wpgKm: 34, wpgDir: 'southeast', adjoins: false, centre: 'Mitchell' })))
-        .toContain('Steinbach is located roughly 35 km southeast of Winnipeg (measured from Mitchell) and is served by PTH 52.');
+        .toContain('Steinbach is located roughly 35 km southeast of Winnipeg (measured from Mitchell).');
       expect(run(hw({ through: ['PTH 52'], nearby: [], wpgKm: 34, wpgDir: 'southeast', adjoins: false, centre: 'Steinbach' })))
         .not.toContain('measured from');
     });
     it('handles adjoining, nearby-only and fly-in cases', () => {
       expect(run(hw({ through: ['PTH 1', 'PTH 12', 'PR 206'], nearby: [], wpgKm: 0, wpgDir: 'east' })))
-        .toContain('Steinbach adjoins the City of Winnipeg to the east and is served by PTH 1 and PTH 12.');
+        .toMatch(/Steinbach adjoins the City of Winnipeg to the east\.[\s\S]*Steinbach is served by PTH 1 and PTH 12\./);
       expect(run(hw({ through: [], nearby: [{ route: 'PR 210', km: 1, dir: 'west' }, { route: 'PTH 59', km: 4, dir: 'west' }], wpgKm: 58, wpgDir: 'southeast' })))
-        .toContain('Steinbach is located roughly 60 km southeast of Winnipeg. PTH 59 passes nearby.');
+        .toMatch(/Steinbach is located roughly 60 km southeast of Winnipeg\.[\s\S]*\nPTH 59 passes nearby\./);
       expect(run(hw({ through: ['PTH 12'], nearby: [], wpgKm: 22, wpgDir: 'southeast', adjoins: true, centre: 'Mitchell' })))
-        .toContain('Steinbach adjoins the City of Winnipeg to the southeast and is served by PTH 12.');
+        .toMatch(/Steinbach adjoins the City of Winnipeg to the southeast\.[\s\S]*Steinbach is served by PTH 12\./);
       expect(run(hw({ through: [], nearby: [], wpgKm: 400, wpgDir: 'north' })))
         .toContain('reached by air, water or winter road');
     });
@@ -269,8 +260,8 @@ describe('buildCensusNarrative — Winnipeg mode', () => {
   it('reads employment against the city, without commuting or services', () => {
     const nar = build();
     const t = paras(nar.blocks);
-    expect(nar.blocks.some(b => b.type === 'heading' && b.text === 'Employment')).toBe(true);
-    expect(t).toContain('Employed residents work mainly in health care and retail.');
+    expect(nar.blocks.some(b => b.type === 'heading' && b.text === H.socioEconomic)).toBe(true);
+    expect(t).toContain('Based on Statistics Canada information, employed residents work mainly in health care and retail.');
     expect(t).toContain('Compared with the city as a whole, residents are notably more concentrated in health care.');
     expect(t).not.toMatch(/commut|work locally|service centre/);
   });
@@ -285,19 +276,22 @@ describe('buildCensusNarrative — Winnipeg mode', () => {
     expect(t).toContain('Daniel McIntyre is designated a Mature Community');
     expect(t).toContain('Schools within the neighbourhood include Daniel McIntyre Collegiate Institute and General Wolfe School.');
     const heads = nar.blocks.filter(b => b.type === 'heading').map(b => b.text);
-    expect(heads.indexOf('Development plan and life cycle')).toBeGreaterThan(heads.indexOf('Demographics and housing'));
-    expect(heads).toContain('Schools and health care');
+    // Skill order: plan under governmental forces, schools under linkages, life cycle last.
+    expect(heads.indexOf(H.governmental)).toBeGreaterThan(heads.indexOf(H.location));
+    expect(heads.indexOf(H.environmental)).toBeGreaterThan(heads.indexOf(H.demographic));
+    const after = (h) => nar.blocks[nar.blocks.findIndex(b => b.text === h) + 1].text;
+    expect(after(H.governmental)).toMatch(/^Under the City's OurWinnipeg development plan/);
+    expect(after(H.environmental)).toContain('Schools within the neighbourhood');
+    expect(after(H.landUse)).toMatch(/stable stage of its life cycle/);
+    expect(bullets(nar.blocks)).not.toContain('Life cycle: [');
     expect(bullets(nar.blocks)).toContain('Character: [general feel');
     expect(bullets(nar.blocks)).not.toContain('Schools and character');
   });
   it('uses Winnipeg stubs and drops the location stub once context exists', () => {
     expect(bullets(build().blocks)).not.toContain('Location:');
-    expect(bullets(build().blocks)).toContain('Zoning and land use');
+    expect(bullets(build().blocks)).toContain('Land use: [commercial and industrial corridors');
     expect(bullets(build({ wpgContext: null }).blocks)).toContain('Location: [boundary streets');
     expect(bullets(build().blocks)).not.toContain('Major employers');
-  });
-  it('joins same-direction comparisons with "and", not "but"', () => {
-    expect(paras(build().blocks)).toContain('rents are well below the Winnipeg level and below the provincial level');
   });
   it('groups nearby arterials in the same direction', () => {
     const c = structuredClone(ctx);
@@ -331,18 +325,13 @@ describe('buildCensusNarrative — Winnipeg mode', () => {
     c.areas[dm.uid].downtown = { km: 7, dir: 'north' };
     expect(paras(build({ wpgContext: c }).blocks)).toContain('Daniel McIntyre is in the northern portion of Winnipeg,');
   });
-  it('keeps population growth out of Location and in Demographics', () => {
+  it('keeps growth and age out of the prose; the census table carries them, with median age', () => {
     const nar = build({ subject: { ...dm, trends: { '2016': trend(9000), '2021': trend(9500) } } });
+    expect(paras(nar.blocks)).not.toMatch(/population has|younger than|older than/);
     const after = (h) => nar.blocks[nar.blocks.findIndex(b => b.text === h) + 1].text;
-    expect(after('Location')).not.toMatch(/population/);
-    expect(after('Demographics and housing')).toMatch(/^Between the last two censuses, the population has grown/);
-  });
-  it('opens demographics with age, then values and the age of the stock', () => {
-    const nar = build();
-    expect(nar.blocks.some(b => b.type === 'heading' && b.text === 'Demographics and housing')).toBe(true);
-    const t = paras(nar.blocks);
-    expect(t).toMatch(/The local population is slightly younger than Winnipeg( and the province)?/);
-    expect(t).toContain('The housing stock is generally older, with most homes built in 1960 or earlier.');
+    expect(after(H.demographic)).toBe(demographicLeadIn({ wpg: true }));
+    expect(nar.table.rows.some(r => r.area.startsWith('Median age'))).toBe(true);
+    expect(paras(nar.blocks)).toContain('The housing stock is generally older, with most homes built in 1960 or earlier.');
   });
 
   // Logan-C.P.R. (2026-11-27): 240 -> 1,023 residents read "grown strongly".
@@ -357,22 +346,16 @@ describe('buildCensusNarrative — Winnipeg mode', () => {
       demo: { '2021': { ...dm.demo['2021'], tenure_total: 300 } } };
     it('drops growth and benchmark comparisons under 1,000 residents', () => {
       const nar = build({ subject: smallOne, wpgContext: { areas: {} } });
-      const t = after(nar, 'Demographics and housing');
-      expect(t).toMatch(/^Logan has a small resident population\. Census figures for so few households/);
-      expect(t).not.toMatch(/grown|declined|than the|province|incomes/);
-      expect(after(nar, 'Employment')).not.toMatch(/Compared with/);
+      const t = after(nar, H.demographic);
+      expect(t).toMatch(/Logan has a small resident population; census figures for so few households/);
+      expect(after(nar, H.socioEconomic)).not.toMatch(/Compared with/);
     });
     it('says mainly industrial for Employment Lands / industrial zoning', () => {
-      expect(after(build({ subject: smallOne, wpgContext: ind() }), 'Demographics and housing'))
-        .toMatch(/^Logan is mainly industrial, with a small resident population\./);
+      expect(after(build({ subject: smallOne, wpgContext: ind() }), H.demographic))
+        .toMatch(/Logan is mainly industrial, with a small resident population;/);
       const big = { ...logan, trends: { '2016': trend(4000), '2021': trend(4100) } };
-      expect(after(build({ subject: big, wpgContext: ind() }), 'Demographics and housing'))
-        .toMatch(/^Logan is mainly industrial; the census figures describe its residential areas\. Between the last two censuses/);
-    });
-    it('no growth sentence when an earlier census had under 1,000 (Logan-C.P.R. 240 -> 1,023)', () => {
-      const t = after(build({ subject: logan, wpgContext: ind() }), 'Demographics and housing');
-      expect(t).toMatch(/^Logan is mainly industrial; the census figures describe its residential areas\./);
-      expect(t).not.toMatch(/grown|population has/);
+      expect(after(build({ subject: big, wpgContext: ind() }), H.demographic))
+        .toMatch(/Logan is mainly industrial; the census figures describe its residential areas\.$/);
     });
     it('notes a doubling under the supporting figures, not in the prose', () => {
       const nar = build({ subject: logan, wpgContext: ind() });
@@ -382,7 +365,7 @@ describe('buildCensusNarrative — Winnipeg mode', () => {
     });
     it('words construction by unit count when the housing stock is small', () => {
       const nar = build({ subject: smallOne, wpgContext: ind() });
-      expect(after(nar, 'Recent development')).toBe('There has been some new residential construction over the past five years, mostly apartment buildings.');
+      expect(after(nar, H.landUse)).toContain('There has been some new residential construction over the past five years, mostly apartment buildings.');
       expect(developmentPara({ units: { apt: 52 } }, 300)).toBe('There has been some new residential construction over the past five years, mostly apartment buildings.');
       expect(developmentPara({ units: { apt: 5 } }, 300)).toBe('There has been limited new residential construction over the past five years.');
       expect(developmentPara({ units: { apt: 300 } }, 1000)).toMatch(/^Residential construction has been very active/);

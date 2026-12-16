@@ -17,6 +17,7 @@
 
 import { miss, fInt, fUsd } from './format.js';
 import { servicesPara } from './service-tier.js';
+import { H, assembleBlocks, sentences, compiled, demographicLeadIn, statcanLead, EFFECTIVE_DATE_NOTE } from './area-sections.js';
 
 // Subject ÷ benchmark ratio → phrase. Ordered high → low; first match wins.
 // Wide bands on purpose: the prose should say "below", not split hairs.
@@ -94,7 +95,6 @@ export const growthPhrase = (rate)  => GROWTH_CLASSES.find(g => rate >= g.min).p
 // Compound annual rate (% per year) between two counts `years` apart.
 const annual = (from, to, years) =>
   (from > 0 && to > 0 && years > 0) ? (Math.pow(to / from, 1 / years) - 1) * 100 : null;
-const spanWords = (n) => ({ 5: 'five', 10: 'ten', 15: 'fifteen', 20: 'twenty' }[n] || String(n));
 
 const fPct1s = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`;   // signed, typographic minus
 const fPct0  = (v) => `${Math.round(v)}%`;
@@ -192,26 +192,6 @@ export function industryStats(industry, uid, period) {
 // "provincial"; anything else by its prose name ("the Winnipeg CMA").
 const isMetro = (name) => / (CMA|CA)$/.test(name);
 const bmNoun = (b) => b.level === 'PR' ? 'the province' : (isMetro(b.name) ? `the ${b.name}` : b.name);
-const bmAdj  = (b) => b.level === 'PR' ? 'provincial' : b.name;
-// "the provincial and Winnipeg CMA levels" / "the provincial level"
-const levelsOf = (bs) => `the ${joinAnd(bs.map(bmAdj))} level${bs.length > 1 ? 's' : ''}`;
-
-// One comparison clause for a metric across all benchmarks: a single phrase
-// when every benchmark reads the same ("below the provincial and Winnipeg CMA
-// levels"), otherwise one phrase per benchmark.
-function compareAll(value, benchmarks, key) {
-  if (value == null) return null;
-  const parts = benchmarks.filter(b => b.stats[key] > 0)
-    .map(b => ({ b, phrase: ratioPhrase(value / b.stats[key]) }));
-  if (!parts.length) return null;
-  if (parts.every(p => p.phrase === parts[0].phrase)) return `${parts[0].phrase} ${levelsOf(parts.map(p => p.b))}`;
-  const each = parts.map(p => `${p.phrase} ${levelsOf([p.b])}`);
-  // "but" only when the readings point different ways ("below X but broadly
-  // in line with Y"); "well below X and below Y" otherwise.
-  const sense = (ph) => ph.includes('above') ? 1 : ph.includes('below') ? -1 : 0;
-  const differ = parts.length === 2 && sense(parts[0].phrase) !== sense(parts[1].phrase);
-  return each.length === 2 ? `${each[0]} ${differ ? 'but' : 'and'} ${each[1]}` : joinAnd(each);
-}
 
 // ---- Winnipeg mode: where a neighbourhood / cluster / community area sits --
 // From wpg_nbhd_context.json (r/29). General wording again: downtown distance
@@ -276,6 +256,16 @@ export function wpgLocation(s, ctx, level) {
     : fromDt ? `It forms part of ${district} and lies ${fromDt}.` : `It forms part of ${district}.`);
   else if (nextToDt) parts.push('It lies in or next to downtown Winnipeg.');
   else if (fromDt) parts.push(`It lies ${fromDt} Winnipeg.`);
+  return parts.length ? parts.join(' ') : null;
+}
+
+// Linkages: arterials through and nearby, and rivers not already named as a
+// boundary (skill section 5, "Environmental forces and linkages").
+export function wpgLinkages(ctx, level) {
+  if (!ctx) return null;
+  const parts = [];
+  const noun = areaNoun(level);
+  const named = SIDES.filter(d => ctx.sides?.[d]?.name);
   // Arterials through and nearby.
   const through = [].concat(ctx.through || []).map(withArticle);
   const near = (ctx.near || []).slice(0, 2);
@@ -300,122 +290,34 @@ export function wpgLocation(s, ctx, level) {
   return parts.length ? parts.join(' ') : null;
 }
 
-// Where the community sits and how its population has trended — no counts.
-function locationGrowthPara(s, benchmarks, hw, wpgText = null, wpg = false) {
+// Where the community sits: Winnipeg position and boundaries, or distance and
+// direction from Winnipeg (skill section 1). Roads go to the linkages section.
+function locationPara(s, hw, wpgText = null) {
   const parts = [];
   if (wpgText) parts.push(wpgText);
   if (hw?.wpgKm != null) {
-    // "… is located roughly 50 km west of Winnipeg (measured from Elm Creek) and
-    // is served by PTH 2." Distance runs from the main town to the city limits.
+    // "… is located roughly 50 km west of Winnipeg (measured from Elm Creek)."
+    // Distance runs from the main town to the city limits.
     const from = hw.centre && hw.centre !== s.name ? ` (measured from ${hw.centre})` : '';
-    const where = (hw.adjoins ?? hw.wpgKm === 0)
-      ? `${s.name} adjoins the City of Winnipeg to the ${hw.wpgDir}`
-      : `${s.name} is located roughly ${Math.max(5, Math.round(hw.wpgKm / 5) * 5)} km ${hw.wpgDir} of Winnipeg${from}`;
-    const roads = accessClause(hw);
-    parts.push(roads?.startsWith('is ') ? `${where} and ${roads}.` : `${where}.${roads ? ` ${roads}` : ''}`);
-  }
-  const growth = wpg ? null : growthSentence(s, benchmarks);
-  if (growth) parts.push(growth);
-  return parts.length ? parts.join(' ') : null;
-}
-
-// How the population has trended against the benchmarks — no counts.
-function growthSentence(s, benchmarks) {
-  const parts = [];
-  if (s.rateLong != null) {
-    const span = s.rateLongYears === 5 ? 'Between the last two censuses' : `Over the past ${spanWords(s.rateLongYears)} years`;
-    let t = `${span}, the population has ${growthPhrase(s.rateLong)}`;
-    // Flag a latest census that runs against the long-run trend.
-    if (s.rateLongYears > 5 && s.rateLatest != null) {
-      if (s.rateLong >= -0.4 && s.rateLatest <= -0.4) t += ', with a slight decline in the most recent census period';
-      else if (s.rateLong < 0.4 && s.rateLatest >= 0.9) t += ', with renewed growth in the most recent census period';
-    }
-    const rel = benchmarks.map(b => {
-      // Like with like: the benchmark's rate over the subject's span.
-      const br = b.stats.rateLongYears === s.rateLongYears ? b.stats.rateLong
-        : (s.rateLongYears === 5 ? b.stats.rateLatest : null);
-      if (br == null) return null;
-      const diff = s.rateLong - br;
-      return { b, br, how: diff > RELATIVE_BAND ? 'faster than' : diff < -RELATIVE_BAND ? 'more slowly than' : 'in line with' };
-    }).filter(Boolean);
-    if (rel.length) {
-      if (s.rateLong < 0.4) {
-        // Stable / declining subject: contrast rather than pace it.
-        const growers = rel.filter(r => r.br >= 0.4).map(r => bmNoun(r.b));
-        if (growers.length) t += `, while ${joinAnd(growers)} continued to grow`;
-      } else if (rel.every(r => r.how === rel[0].how)) {
-        t += `, ${rel[0].how} ${joinAnd(rel.map(r => bmNoun(r.b)))}`;
-      } else {
-        t += `, ${joinAnd(rel.map(r => `${r.how} ${bmNoun(r.b)}`))}`;
-      }
-    }
-    parts.push(t + '.');
+    parts.push((hw.adjoins ?? hw.wpgKm === 0)
+      ? `${s.name} adjoins the City of Winnipeg to the ${hw.wpgDir}.`
+      : `${s.name} is located roughly ${Math.max(5, Math.round(hw.wpgKm / 5) * 5)} km ${hw.wpgDir} of Winnipeg${from}.`);
   }
   return parts.length ? parts.join(' ') : null;
 }
 
-// Median-age gap (subject minus benchmark, years) → phrase. Winnipeg mode
-// opens its demographics with it, as Jason's reports do.
-export const AGE_BANDS = [
-  { min: 3,         phrase: 'noticeably older than' },
-  { min: 1,         phrase: 'slightly older than' },
-  { min: -1,        phrase: 'similar in age to' },
-  { min: -3,        phrase: 'slightly younger than' },
-  { min: -Infinity, phrase: 'noticeably younger than' },
-];
-function ageSentence(s, benchmarks) {
-  if (s.medianAge == null) return null;
-  const parts = benchmarks.filter(b => b.stats.medianAge != null)
-    .map(b => ({ b, phrase: AGE_BANDS.find(x => s.medianAge - b.stats.medianAge >= x.min).phrase }));
-  if (!parts.length) return null;
-  const groups = [];
-  for (const p of parts) {
-    const g = groups.find(x => x.phrase === p.phrase);
-    if (g) g.nouns.push(bmNoun(p.b)); else groups.push({ phrase: p.phrase, nouns: [bmNoun(p.b)] });
-  }
-  const text = groups.length === 1 ? `${groups[0].phrase} ${joinAnd(groups[0].nouns)} overall`
-    : groups.map(g => `${g.phrase} ${joinAnd(g.nouns)}`).join(' but ');
-  return `The local population is ${text}.`;
+// Highway access as a sentence: "Hanover is served by PTH 12 and PTH 52."
+function accessSentence(name, hw) {
+  const roads = accessClause(hw);
+  if (!roads) return null;
+  return roads.startsWith('is ') ? `${name} ${roads}.` : roads;
 }
 
-// Incomes, home values and rents vs the benchmarks, then the housing mix.
-// Winnipeg mode opens with the population trend and age (Location there is
-// purely where the area sits), as in Jason's demographic comments.
-function housingIncomePara(s, benchmarks, { wpg = false, vintage = null, small = false, industrial = false } = {}) {
+// Housing tenure, mix and age (land use composition): "Housing is mostly
+// owner-occupied and consists mainly of single-family homes, with a modest
+// apartment component."
+function housingStockPara(s, { wpg = false, vintage = null } = {}) {
   const parts = [];
-  if (wpg && small) {
-    parts.push(industrial ? `${s.name} is mainly industrial, with a small resident population.`
-      : `${s.name} has a small resident population.`);
-    parts.push('Census figures for so few households can shift sharply from one census to the next, so they are best read as indicative.');
-  } else if (wpg) {
-    if (industrial) parts.push(`${s.name} is mainly industrial; the census figures describe its residential areas.`);
-    // Growth off a small base (an earlier census under SMALL_POP) is a ratio of
-    // tiny numbers, or a tabulation change: no growth sentence; the table note flags it.
-    const smallBase = s.popMin != null && s.popMin < SMALL_POP;
-    for (const t of [smallBase ? null : growthSentence(s, benchmarks), ageSentence(s, benchmarks)]) if (t) parts.push(t);
-  }
-  const metrics = small ? [] : [
-    { key: 'hhIncome',    noun: 'household incomes', v: s.hhIncome },
-    { key: 'dwellingVal', noun: 'home values',       v: s.dwellingVal },
-    { key: 'rent',        noun: 'rents',             v: s.rent },
-  ].map(m => ({ ...m, clause: compareAll(m.v, benchmarks, m.key) })).filter(m => m.clause);
-  if (metrics.length) {
-    // Group metrics that read the same: "Household incomes and home values are
-    // below …, while rents are broadly in line with …".
-    const groups = [];
-    for (const m of metrics) {
-      const g = groups.find(x => x.clause === m.clause);
-      if (g) g.nouns.push(m.noun); else groups.push({ clause: m.clause, nouns: [m.noun] });
-    }
-    const clauses = groups.map(g => `${joinAnd(g.nouns)} are ${g.clause}`);
-    const sentence = clauses.length === 1 ? clauses[0]
-      : clauses.length === 2 ? `${clauses[0]}, while ${clauses[1]}`
-      : `${clauses.slice(0, -1).join(', ')}, and ${clauses[clauses.length - 1]}`;
-    parts.push(capitalise(sentence) + '.');
-  }
-
-  // "Housing is mostly owner-occupied and consists mainly of single-family
-  // homes, with a modest apartment component."
   const tenure = s.ownerShare == null ? null
     : s.ownerShare >= 65 ? 'mostly owner-occupied' : s.ownerShare >= 50 ? 'largely owner-occupied'
     : 'split between owners and renters';
@@ -637,12 +539,26 @@ const SITE_NAME = {
 const siteName = (n) => SITE_NAME[n] || (/^the /i.test(n) ? n : `the ${n}`);
 const centreName = (n) => 'the ' + n.replace(/ \(emerging\)$/, '').replace(/ Area$/, ' area')
   .replace(/\bAve W\b/, 'Avenue West').replace(/\bRd\b/, 'Road');
-export function planPara(name, ch, level, { year = new Date().getFullYear() } = {}) {
+// OurWinnipeg designation, centres and redevelopment sites (governmental
+// forces) plus the life-cycle stage it implies (land use and life cycle).
+export function planPara(name, ch, level, opts = {}) {
+  const t = [planDesignationPara(name, ch, level), lifeCycleSentence(ch, level, opts)].filter(Boolean).join(' ');
+  return t || null;
+}
+
+// Designation share of the top OurWinnipeg category, or null when no plan data.
+function planTop(ch) {
   const st = ch?.structure;
   if (!st || Array.isArray(st)) return null;
   const ranked = Object.entries(st).filter(([k]) => PLAN_ONE[k]).sort((a, b) => b[1] - a[1]);
   if (!ranked.length || ranked[0][1] < 0.25) return null;
-  const [top, topShare] = ranked[0];
+  return { ranked, top: ranked[0][0], topShare: ranked[0][1] };
+}
+
+export function planDesignationPara(name, ch, level) {
+  const p = planTop(ch);
+  if (!p) return null;
+  const { ranked, top, topShare } = p;
   const noun = areaNoun(level);
   const lead = "Under the City's OurWinnipeg development plan (Complete Communities Direction Strategy), ";
   const parts = [];
@@ -653,21 +569,26 @@ export function planPara(name, ch, level, { year = new Date().getFullYear() } = 
     const span = ranked.filter(([, v]) => v >= PLAN_PART).map(([k]) => PLAN_MANY[k]);
     parts.push(span.length > 1 ? `${lead}${name} spans ${joinAnd(span)}.` : `${lead}${name} falls mainly within ${span[0]}.`);
   }
-  // Life-cycle stage from the designation (and, for Recent Communities,
-  // whether building is still under way) — only when one designation holds
-  // most of the area.
-  const p75 = ch.vintage?.p75;
-  if (topShare < PLAN_LIFE) { /* mixed: no single stage */ }
-  else if (top === 'new') parts.push('It is in the early growth stage of its life cycle.');
-  else if (top === 'recent' && p75 && p75 >= year - GROWTH_YEARS) parts.push(`With much of its housing built in recent years, the ${noun} remains in the growth stage of its life cycle.`);
-  else if (top === 'recent') parts.push(`The ${noun} is largely built out and in the stable stage of its life cycle.`);
-  else if (top === 'mature') parts.push(`The ${noun} is in the stable stage of its life cycle, with change coming mainly through infill and redevelopment.`);
   const centres = [].concat(ch.centres || []).map(centreName);
   if (centres.length) parts.push(`The plan identifies ${joinAnd(centres)} as ${centres.length > 1 ? 'Regional Mixed Use Centres' : 'a Regional Mixed Use Centre'}.`);
   const sites = [].concat(ch.sites || []).map(siteName);
   const plural = sites.length > 1 || /Lands$/i.test(sites[0] || '');
   if (sites.length) parts.push(`${capitalise(joinAnd(sites))} ${plural ? 'are' : 'is'} ${sites.length > 1 ? '' : 'a '}designated Major Redevelopment Site${sites.length > 1 ? 's' : ''}.`);
   return parts.join(' ');
+}
+
+// Life-cycle stage from the designation (and, for Recent Communities, whether
+// building is still under way) — only when one designation holds most of the area.
+export function lifeCycleSentence(ch, level, { year = new Date().getFullYear() } = {}) {
+  const p = planTop(ch);
+  if (!p || p.topShare < PLAN_LIFE) return null;
+  const noun = areaNoun(level);
+  const p75 = ch.vintage?.p75;
+  if (p.top === 'new') return 'It is in the early growth stage of its life cycle.';
+  if (p.top === 'recent' && p75 && p75 >= year - GROWTH_YEARS) return `With much of its housing built in recent years, the ${noun} remains in the growth stage of its life cycle.`;
+  if (p.top === 'recent') return `The ${noun} is largely built out and in the stable stage of its life cycle.`;
+  if (p.top === 'mature') return `The ${noun} is in the stable stage of its life cycle, with change coming mainly through infill and redevelopment.`;
+  return null;
 }
 
 // Schools (OpenStreetMap) and hospitals inside the area, else the nearest
@@ -769,47 +690,91 @@ export function buildCensusNarrative({ subject, benchmarks = [], years, period, 
     return { stats, name: stats.name, level: r.level, industry: industryStats(industry, r.uid, period) };
   });
 
-  const blocks = [
+  const head = [
     { type: 'title', text: `${s.name} — community profile` },
     { type: 'meta',  text: `Statistics Canada Census of Population; demographics ${period} Census` +
         (bm.length ? ` · benchmarks: ${bm.map(b => b.name).join(', ')}` : '') },
   ];
-  const push = (heading, text) => { if (text) blocks.push({ type: 'heading', text: heading }, { type: 'para', text }); };
-  push(isWpg ? 'Location' : 'Location and growth', locationGrowthPara(s, bm, sHw, wpgText, isWpg));
   const ch = sCtx?.character ?? null;
   const small = subject?.level === 'WPG_Nbhd' && s.pop != null && s.pop < SMALL_POP;
   const industrial = isWpg && isIndustrialArea(sCtx);
-  push(isWpg ? 'Demographics and housing' : 'Housing and income', housingIncomePara(s, bm, { wpg: isWpg, vintage: ch?.vintage, small, industrial }));
-  push('Development plan and life cycle', isWpg ? planPara(s.name, ch, subject.level) : null);
-  const luText = isWpg ? landUsePara(s.name, sCtx?.landuse, subject.level) : null;
-  push('Land use', luText);
-  push('Recent development', isWpg ? developmentPara(sCtx?.permits, s.households, { small }) : null);
-  const schoolText = isWpg ? schoolsHealthPara(ch, subject.level) : null;
-  push('Schools and health care', schoolText);
   // Named employers are local knowledge the appraiser types in (Local inputs).
   const employers = isWpg ? [] : (services?.employers || []).map(e => String(e).trim()).filter(Boolean);
-  push(isWpg ? 'Employment' : 'Local economy', economyPara(s, sInd, bm, { hw: sHw, employers, wpg: isWpg, small }));
   // Services come from the appraiser's checklist (service-tier.js rubric), not data.
   const svcText = !isWpg && services?.checked?.length ? servicesPara(s.name, services.checked, services.nearest, { pop: s.pop }) : null;
-  push('Services and amenities', svcText);
+  const luText = isWpg ? landUsePara(s.name, sCtx?.landuse, subject.level) : null;
+  const schoolText = isWpg ? schoolsHealthPara(ch, subject.level) : null;
+  const planText = isWpg ? planDesignationPara(s.name, ch, subject.level) : null;
+  const lifeText = isWpg ? lifeCycleSentence(ch, subject.level) : null;
+  const devText = isWpg ? developmentPara(sCtx?.permits, s.households, { small }) : null;
+  const linkText = isWpg ? wpgLinkages(sCtx, subject.level) : accessSentence(s.name, sHw);
 
-  // Enrichment stubs — the judgement layer the tool deliberately leaves to the
-  // appraiser (see the plan's tiered-layers principle). A stub drops out once
-  // data covers it.
-  blocks.push({ type: 'heading', text: 'Appraiser notes (to complete)' });
-  const stubs = isWpg ? [
+  // Small or mainly industrial Winnipeg areas: say so ahead of the census table.
+  const caution = !isWpg ? null : small
+    ? `${industrial ? `${s.name} is mainly industrial, with a small resident population` : `${s.name} has a small resident population`}; census figures for so few households can shift sharply from one census to the next, so they are best read as indicative.`
+    : industrial ? `${s.name} is mainly industrial; the census figures describe its residential areas.` : null;
+
+  // Headings and content per the skill: growth, age, incomes, values and
+  // rents are not narrated; the census comparison table carries them.
+  const core = {
+    [H.location]: locationPara(s, sHw, wpgText),
+    [H.governmental]: planText,
+    [H.socioEconomic]: statcanLead(economyPara(s, sInd, bm, { hw: sHw, employers, wpg: isWpg, small })),
+    [H.demographic]: sentences(demographicLeadIn({ wpg: isWpg }), caution),
+    [H.environmental]: sentences(linkText, svcText, schoolText),
+    [H.landUse]: sentences(luText, housingStockPara(s, { wpg: isWpg, vintage: ch?.vintage }), devText, lifeText),
+  };
+
+  // Work-file lists (skill output 1, 4 and 5).
+  const first = s.chg15From || s.chg5From;
+  const levelText = {
+    WPG_Nbhd: 'City of Winnipeg neighbourhood, on the City\'s neighbourhood boundaries.',
+    WPG_Cluster: 'City of Winnipeg neighbourhood cluster (a group of City neighbourhoods).',
+    CSD: 'Whole municipality, on its census subdivision boundaries; no district within it is defined.',
+  }[subject?.level] || (isWpg ? 'City of Winnipeg community area.' : `${s.name}, on Statistics Canada boundaries.`);
+  const assumptions = [
+    `Area level: ${levelText}`,
+    `Period: demographics, income and housing from the ${period} Census` +
+      (first && s.popYear && first !== s.popYear ? `; population trend ${first} to ${s.popYear}.` : '.'),
+    bm.length ? `Benchmarks: ${joinAnd(bm.map(b => b.name))}.` : null,
+    EFFECTIVE_DATE_NOTE,
+  ];
+  const meta = wpgContext?.meta || {};
+  const sources = [
+    `Population, age, income and housing: Statistics Canada, Census of Population, ${first && s.popYear && first !== s.popYear ? `${first} to ${s.popYear}` : period}.`,
+    sInd ? `Employment by industry${sInd.commute?.total > 0 && !isWpg ? ' and place of work' : ''}: Statistics Canada, ${period} Census of Population, via CensusMapper${compiled(industry)}.` : null,
+    sHw ? `Highways and distance to Winnipeg: ${highways.source || 'Manitoba Road Network'}; straight-line distance to the city limits${compiled(highways)}.` : null,
+    employers.length ? 'Named employers: appraiser\'s local inputs.' : null,
+    svcText ? 'Services: appraiser\'s checklist, OpenStreetMap, Statistics Canada health facilities and the Manitoba Education school directory.' : null,
+    wpgText || linkText && isWpg ? `Location and linkages: ${wpgContext.source}${compiled(wpgContext)}.` : null,
+    luText ? `Land use: ${meta.landuse?.source || 'City of Winnipeg zoning by-law parcels'} ; current zoning, not a land-use survey${compiled(meta.landuse)}.` : null,
+    planText || schoolText || ch?.vintage ? `Development plan, housing vintage, schools and hospitals: ${meta.character?.source || 'City of Winnipeg Open Data; OpenStreetMap'}${compiled(meta.character)}.` : null,
+    devText ? `Recent development: City of Winnipeg building permits${meta.permits?.from ? `, ${meta.permits.from} to ${meta.permits.to}` : ', last five years'}, against ${period} Census households${compiled(meta.permits)}.` : null,
+  ];
+  // What the skill asks for that the data does not cover yet.
+  const gaps = isWpg ? [
     wpgText ? null : 'Location: [boundary streets; nearby major thoroughfares; rivers]',
-    luText ? null : 'Zoning and land use: [predominant zoning; commercial strips; parks and open space]',
+    planText ? null : 'Governmental: [OurWinnipeg / Complete Communities designation and its effect on intensification]',
+    'Economic risk and unemployment: [main economic risk, stated plainly; Winnipeg CMA vs Manitoba unemployment with month and year, Labour Force Survey]',
+    'Environmental: [main hazard (river flooding, overland runoff) and the protection in place; transit and Perimeter Highway access]',
+    luText ? null : 'Land use: [commercial and industrial corridors by street name; where new development is occurring]',
+    lifeText ? null : 'Life cycle: [growth, stability, decline or revitalization, with the evidence]',
     schoolText ? 'Character: [general feel and condition of the area]'
       : 'Schools and character: [schools serving the neighbourhood; general feel and condition of the area]',
+    'Mill rate: [City of Winnipeg mill rate, for the work-file only]',
   ] : [
+    linkText ? null : 'Location and access: [where the community sits relative to Winnipeg; highways serving it]',
+    'Governmental: [planning district or municipal development plan; servicing type (piped water and sewer, or private systems / lagoon) and capacity with its time horizon]',
     employers.length ? null
       : sInd ? 'Major employers: [name the principal local employers — enter them under Local inputs below]'
       : 'Economic base and major employers: [agriculture / manufacturing / tourism / services — name the principal employers]',
+    'Economic risk and unemployment: [main economic risk, stated plainly; economic region vs Manitoba unemployment with month and year, Labour Force Survey]',
     svcText ? null : 'Services and amenities: [full-service / limited-service — tick the services checklist below to fill this in]',
-    sHw ? null : 'Location and access: [where the community sits relative to Winnipeg; highways serving it]',
+    'Environmental: [main hazard (flood, overland runoff) and the protection in place]',
+    'Land use and life cycle: [commercial and industrial areas by street or corridor; where new development is occurring; life-cycle stage]',
+    'Mill rate: [mill rate against nearby municipalities, for the work-file only]',
   ];
-  for (const stub of stubs.filter(Boolean)) blocks.push({ type: 'bullet', text: stub });
+  const blocks = assembleBlocks(head, core, { assumptions, sources, gaps });
 
   // Supporting figures — the numbers behind the prose. No population count:
   // Jason's reports carry their own population tables.
@@ -823,6 +788,7 @@ export function buildCensusNarrative({ subject, benchmarks = [], years, period, 
     rows: [
       row(`Population change, ${s.chg5From || 'prior'}–${s.popYear || 'latest'}`, c => pct1(c.chg5)),
       row(`Population change, ${s.chg15From || 'earliest'}–${s.popYear || 'latest'}`, c => pct1(c.chg15)),
+      row(`Median age (${period})`, c => (c.medianAge == null ? '**' : c.medianAge.toFixed(1))),
       row(`Median household income (${incomeYear(period)})`, c => fUsd(c.hhIncome)),
       row(`Median dwelling value (${period})`, c => fUsd(c.dwellingVal)),
       row(`Median monthly rent (${period})`, c => fUsd(c.rent)),
