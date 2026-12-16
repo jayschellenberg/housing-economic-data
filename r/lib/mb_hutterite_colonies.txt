@@ -1,0 +1,126 @@
+# Hutterite colonies in Manitoba, from the Manitoba Historical Society list
+# https://mhs.mb.ca/docs/municipalities/hutteritecolonies.shtml (read 2026-12-16).
+# Used by mb_schools.R to drop colony schools named after their colony.
+Acadia
+Airport
+Aspenheim
+Avonlea
+Baker
+Barrickman
+Bloomfield
+Blooming Prairie
+Blue Clay
+Blumengart
+Bon Homme
+Boundary Lane
+Brantwood
+Brightstone
+Broad Valley
+CanAm
+Carey
+Cascade
+Clearview
+Clearwater
+Concord
+Cool Spring
+Crystal Spring
+Cypress
+Decker
+Deerboine
+Delta
+Destiny Road
+Eagle Creek
+Elm River
+Emerald
+Evergreen
+Fairholme
+Fairway
+Glenway
+Good Hope
+Grand
+Grass River
+Green Acres
+Greenwald
+Harmony
+Heartland
+Hidden Valley
+Hillside
+Holmfield
+Homewood
+Horizon
+Huron
+Iberville
+Interlake
+James Valley
+Kamsley
+Keystone
+Lakeside
+Little Creek
+Maple Grove
+Marble Ridge
+Maxwell
+Mayfair
+Meadow Lane
+Miami
+Millshof
+Milltown
+Monarch
+Netley
+Newdale
+Newhaven
+New Rosedale
+Norquay
+Northern Breeze
+Oak Bluff
+Oakland
+Oakridge
+Oak River
+Odanah
+Parkview
+Pembina
+Pine Creek
+Pineland
+Plainview
+Poplar Point
+Prairie Blossom
+Rainbow
+Ridgeland
+Ridgeville
+Riverbend
+Riverdale
+Riverside
+Rock Lake
+Rolling Acres
+Rosebank
+Rosedale
+Roseisle
+Rose Valley
+Shady Lane
+Silverwinds
+Skyview
+Sommerfeld
+Souris River
+Springfield
+Spring Hill
+Spring Valley
+Spruce Wood
+Starlite
+Sturgeon Creek
+Suncrest
+Sunnyside
+Thorndale
+Sharpe
+Treesbank
+Trileaf
+Twilight
+Valley View
+Vermillion
+Waldheim
+Wellwood
+Westroc
+Westview
+Whiteshell
+Willow Creek
+Windy Bay
+Wingham
+Woodland
