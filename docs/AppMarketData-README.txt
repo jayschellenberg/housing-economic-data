@@ -7,7 +7,7 @@ Nothing is uploaded: the sites read the folders on your own disk.
 Housing & Economic Data — ONE pick connects every Local Data tab
 ----------------------------------------------------------------
 
-Open https://housing-economic-data.vercel.app/#caprates, click
+Open https://data.jksmaps.com/#caprates, click
 "Connect AppMarketData folder" under the Local Data tabs, and pick:
 
   - Shared the whole folder with you? Pick this AppMarketData folder.
