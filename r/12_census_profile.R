@@ -19,7 +19,8 @@
 #
 # RUN-ONCE / MANUAL. Census data is 5-yearly, so this is NOT part of `data:all`
 # and is deliberately kept out of the GitHub Actions refresh (which has no
-# CensusMapper key). Re-run only when a new census is released.
+# CensusMapper key). Re-run only when a new census is released, then run
+# r/12c_census_prev_adjusted.R (restated previous-census populations).
 #
 #   # key from MBCensusData/"Cancensus API Key.R" — pass via env, never commit it
 #   CM_API_KEY=CensusMapper_xxx Rscript r/12_census_profile.R

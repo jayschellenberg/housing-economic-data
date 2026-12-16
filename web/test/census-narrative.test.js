@@ -73,6 +73,38 @@ describe('regionStats', () => {
     expect(s.rateLong).toBeNull();
     expect(s.hhIncome).toBeNull();
   });
+  // Victoria (RM): 1,514 on the 2016 boundary, restated by the 2021 census to 1,132.
+  const victoria = {
+    uid: '4608042', level: 'CSD', name: 'Victoria (RM)',
+    trends: { '2006': trend(1149), '2011': trend(1119), '2016': { ...trend(1514), population_prev_adj: 1119 },
+      '2021': { ...trend(1188), population_prev_adj: 1132 } },
+  };
+  it('measures the latest change against the restated previous census', () => {
+    const s = regionStats(victoria, { years: YEARS, period: '2021' });
+    expect(s.chg5).toBeCloseTo(4.9, 1);                 // not -21.5
+    expect(s.rateLatest).toBeCloseTo(0.97, 1);
+    expect(s.boundaryMoves).toEqual(['2016–2021']);
+  });
+  it('drops the long-run change when the boundary moved', () => {
+    const s = regionStats(victoria, { years: YEARS, period: '2021' });
+    expect(s.chg15).toBeNull();
+    expect(s.rateLong).toBeNull();
+  });
+  it('uses a small restatement for the latest change without dropping the long run', () => {
+    const winkler = { name: 'Winkler (CY)', level: 'CSD',
+      trends: { '2006': trend(9106), '2016': trend(12591), '2021': { ...trend(13745), population_prev_adj: 12660 } } };
+    const s = regionStats(winkler, { years: YEARS, period: '2021' });
+    expect(s.chg5).toBeCloseTo(8.6, 1);                 // Statistics Canada's figure
+    expect(s.boundaryMoves).toEqual([]);
+    expect(s.chg15).toBeCloseTo(50.9, 1);
+  });
+  it('notes a boundary move under the supporting-figures table', () => {
+    const { table } = buildCensusNarrative({ subject: victoria, benchmarks: [manitoba], years: YEARS, period: '2021' });
+    expect(table.rows[0].values[0]).toBe('+4.9%');
+    expect(table.rows[1].values[0]).toBe('**');
+    expect(table.note).toMatch(/changed this area's boundary \(2016–2021\)/);
+    expect(table.note).toMatch(/2016 population restated to the 2021 boundary/);
+  });
   it('caps the dwelling-mix year at the selected period', () => {
     expect(regionStats(steinbach, { years: YEARS, period: '2016' }).types).toBeNull();   // fixture has 2021 types only
   });
