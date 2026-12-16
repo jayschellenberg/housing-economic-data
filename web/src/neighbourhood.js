@@ -15,6 +15,7 @@
 import { escapeHtml } from './escape.js';
 import { getPref, setPref } from './prefs.js';
 import { sectionsOf, applyEdit, editStatus, editRecord, plainText, oneParagraph, wordBlocks, areaGroups } from './neighbourhood-data.js';
+import { forWord } from './skill-writeup.js';
 import * as nbStore from './neighbourhood-store.js';
 import { onSourcesUpdated } from './market-data-channel.js';
 import { resetPrefs, wireResetButton } from './reset-defaults.js';
@@ -149,9 +150,9 @@ function renderContent() {
   if (!a) return;
   const item = currentItem();
   // The focus write-up first when one is chosen; the area overview under it.
-  if (item) ui.$main.appendChild(card({ id: item.id, title: item.name, blocks: item.blocks, flags: item.flags, tables: item.tables, tier: item.tier,
+  if (item) ui.$main.appendChild(card({ id: item.id, title: item.name, blocks: item.blocks, flags: item.flags, tables: item.tables, tier: item.tier, skill: item.skill,
     sub: `${a.kind === 'wpg' ? 'Neighbourhood' : 'Community'} in ${a.name}` }));
-  ui.$main.appendChild(card({ id: a.id, title: a.name, blocks: a.overview.blocks, tables: a.overview.tables, tier: a.overview.tier,
+  ui.$main.appendChild(card({ id: a.id, title: a.name, blocks: a.overview.blocks, flags: a.overview.flags, tables: a.overview.tables, tier: a.overview.tier, skill: a.overview.skill,
     sub: a.kind === 'wpg' ? 'Neighbourhood cluster overview' : 'Municipality overview' }));
 }
 
@@ -165,7 +166,7 @@ const STATUS = {
   stale: ['bg-amber-100 text-amber-800', 'Reviewed — but the generated text has changed since'],
 };
 
-function card({ id, title, sub, blocks, flags = [], tables = [], tier = null }) {
+function card({ id, title, sub, blocks, flags = [], tables = [], tier = null, skill = null }) {
   const meta = blocks.find(b => b.type === 'meta')?.text || '';
   const applied = applyEdit(sectionsOf(blocks), ui.edits[id]);
   const edit = ui.edits[id];
@@ -177,6 +178,7 @@ function card({ id, title, sub, blocks, flags = [], tables = [], tier = null }) 
     <header class="chart-title">${escapeHtml(title)}</header>
     <p class="chart-sub">${escapeHtml(sub)}${meta ? ` · ${escapeHtml(meta)}` : ''}</p>
     <p class="text-sm my-1"><span class="inline-block rounded px-2 py-0.5 text-xs font-semibold ${cls}">${escapeHtml(label)}</span>
+      ${skill ? `<span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-violet-100 text-violet-800" title="Researched and written to the neighbourhood-area-narrative skill; rebuilt every six months">Skill write-up · ${escapeHtml(skill.effectiveDate || '')}</span>` : ''}
       ${TIER_SHORT[tier] ? `<span class="inline-block rounded px-2 py-0.5 text-xs font-semibold ${TIER_CLS[tier]}" title="Service level from the data found — see Supporting figures">${escapeHtml(TIER_SHORT[tier])}</span>` : ''}
       ${edit ? `<span class="text-xs text-neutral-500 ml-1">saved ${escapeHtml(new Date(edit.editedAt).toLocaleDateString('en-CA'))}${edit.by ? ` by ${escapeHtml(edit.by)}` : ''}</span>` : ''}</p>
     ${flags.map(f => `<div class="text-sm my-2 rounded border-2 border-red-500 bg-red-50 text-red-900 px-3 py-2" role="alert">
@@ -190,6 +192,7 @@ function card({ id, title, sub, blocks, flags = [], tables = [], tier = null }) 
     <div class="chart-actions">
       <button type="button" data-role="save">Save edits</button>
       ${edit ? '<button type="button" data-role="revert">Revert to generated</button>' : ''}
+      <button type="button" data-role="copy-word" title="The report text (Location to Conclusion) with bold headings, ready to paste into Word. Assumptions, Sources and Data gaps stay here for the work-file.">Copy for Word</button>
       <button type="button" data-role="copy">Copy text</button>
       <button type="button" data-role="copy-para" title="All sections as one paragraph: no headings or line breaks, so it pastes into a single Excel cell. Unfilled appraiser-note placeholders are left out.">Copy as one paragraph</button>
       <button type="button" data-role="docx">Download Word</button>
@@ -226,6 +229,23 @@ function card({ id, title, sub, blocks, flags = [], tables = [], tier = null }) 
       ui.edits = await getEdits();
       renderAreaPicker(); renderItemPicker(); renderContent();
     } catch (err) { showError(err?.message || String(err)); }
+  });
+  // Rich copy: Word takes the HTML (bold headings, paragraphs); anything else gets plain text.
+  const $copyWord = $card.querySelector('[data-role="copy-word"]');
+  $copyWord.addEventListener('click', async () => {
+    const reset = () => setTimeout(() => { $copyWord.textContent = 'Copy for Word'; }, 1500);
+    const { html, text } = forWord(sectionsNow());
+    try {
+      if (window.ClipboardItem && navigator.clipboard.write) {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' }),
+        })]);
+      } else {
+        await navigator.clipboard.writeText(text);
+      }
+      $copyWord.textContent = 'Copied'; reset();
+    } catch { $copyWord.textContent = 'Copy failed'; reset(); }
   });
   const $copy = $card.querySelector('[data-role="copy"]');
   $copy.addEventListener('click', async () => {
