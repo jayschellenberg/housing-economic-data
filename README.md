@@ -1,6 +1,6 @@
 # Housing & Economic Data
 
-Status: Active | Next: after the 2027-01-12 housing-economic-wrreb-monthly run, check the log shows r/16 read the HPI zip from the page (r/16 now reads CREA's yearless MLS_HPI_DEC15-EN.zip name, 2026-12-15; the Dec 12 run was fine); confirm CBA arrears lines update when CBA posts September 2026 (late Nov) | Blocked: none | Updated: 2026-12-15
+Status: Active | Next: once the Neighbourhood skill-layout PR merges, republish neighbourhood.json (node web/scripts/build-neighbourhood.mjs); after the 2027-01-12 housing-economic-wrreb-monthly run, check the log shows r/16 read the HPI zip from the page (r/16 now reads CREA's yearless MLS_HPI_DEC15-EN.zip name, 2026-12-15; the Dec 12 run was fine); confirm CBA arrears lines update when CBA posts September 2026 (late Nov) | Blocked: none | Updated: 2026-12-16
 
 A multi-tab static website of Canadian housing & economic data, built for a commercial real-estate appraiser — CMHC rental market, housing starts, secondary rental, census housing & demographics, affordability, Manitoba rent control, and market indicators — with copy-to-Word, Excel (.xlsx), and PNG exports for appraisal reports. The **Rental Charts** tab shows interactive line charts of CMHC rental and vacancy data, filterable by geography (Province / CMA / CSD / Survey Zone / Neighbourhood), dwelling type (Apartment / Row / All), and a breakdown dimension (Bedroom Type / Year of Construction / Structure Size / Rent Ranges).
 

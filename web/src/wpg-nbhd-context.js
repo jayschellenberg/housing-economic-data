@@ -14,7 +14,7 @@
 // (WPG_* subjects).
 //
 // Resolves to the parsed JSON ({ areas:{ uid:{ sides, through, near, rivers,
-// downtown, landuse?, character?, permits? } } }) or null when the context file is missing or
+// downtown, landuse?, character?, permits? } }, meta: { landuse?, character?, permits? } }) or null when the context file is missing or
 // unparseable — the narrative then keeps its appraiser-note stubs. A missing
 // land-use / character / permits file just leaves that key off.
 
@@ -27,8 +27,11 @@ export async function loadWpgNbhdContext() {
     promise = Promise.all(['context', 'landuse', 'character', 'permits'].map(k => getJson(`./data/geo/wpg_nbhd_${k}.json`)))
       .then(([ctx, ...extras]) => {
         if (ctx?.areas) {
+          ctx.meta = {};
           ['landuse', 'character', 'permits'].forEach((key, i) => {
             for (const [uid, v] of Object.entries(extras[i]?.areas || {})) if (ctx.areas[uid]) ctx.areas[uid][key] = v;
+            // Source + dates of each extra file, for the write-up's Sources list.
+            if (extras[i]) { const { areas: _a, ...m } = extras[i]; ctx.meta[key] = m; }
           });
         }
         return ctx ?? null;

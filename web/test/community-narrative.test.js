@@ -48,7 +48,7 @@ describe('community narrative', () => {
     expect(t).toContain('Kleefeld School serves the community.');
     expect(t).toContain('Community facilities include churches, a community hall and an arena or rink.');
     expect(t).toContain('Commercial services include a convenience or general store and a gas station.');
-    expect(t).toMatch(/^Kleefeld is a minimal-service community\. Residents look to Steinbach \(about \d+ km away\) for day-to-day services\./m);
+    expect(t).toMatch(/Kleefeld is a minimal-service community\. Residents look to Steinbach \(about \d+ km away\) for day-to-day services\./);
   });
 
   it('rates the service level with the Census Profile rule', () => {

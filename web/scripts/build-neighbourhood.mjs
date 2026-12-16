@@ -40,6 +40,7 @@ const { loadCensusIndustry } = await import('../src/census-industry.js');
 const { loadCsdHighways } = await import('../src/csd-highways.js');
 const { loadWpgNbhdContext } = await import('../src/wpg-nbhd-context.js');
 const { cleanName } = await import('../src/geography.js');
+const { H } = await import('../src/area-sections.js');
 const { buildCensusNarrative } = await import('../src/census-narrative.js');
 const { buildCommunityNarrative, communitiesSentence, applyCorrections, parseCorrectionsCsv,
   communityServices, serviceChecks, serviceNearest, serviceTable } = await import('../src/community-narrative.js');
@@ -104,16 +105,15 @@ for (const m of data.regions.filter(r => r.level === 'CSD' && r.uid.startsWith('
   const svc = self ? communityServices(self) : null;
   const overview = census(m, svc && { checked: serviceChecks(svc), nearest: serviceNearest(self) });
   if (svc) { overview.tier = svc.tier.key; overview.tables.push(serviceTable(self, svc)); }
-  if (border.get(m.uid)) {
-    const loc = overview.blocks.find(b => b.type === 'para');
+  // The Location and boundaries paragraph takes the border note and the list of communities.
+  const li = overview.blocks.findIndex(b => b.type === 'heading' && b.text === H.location);
+  const loc = li >= 0 ? overview.blocks[li + 1] : null;
+  if (border.get(m.uid) && loc) {
     loc.text += ` It sits on the ${border.get(m.uid)} border, and part of the community lies in ${border.get(m.uid)}; ` +
       'the census figures here cover the Manitoba part only.';
   }
   const sentence = communitiesSentence(m.name, mine.map(c => c.name));
-  if (sentence) {
-    const i = overview.blocks.findIndex(b => b.type === 'para');
-    overview.blocks.splice(i + 1, 0, { type: 'heading', text: 'Communities' }, { type: 'para', text: sentence });
-  }
+  if (sentence && loc) loc.text += ` ${sentence}`;
   groups.push({ id: m.uid, name: m.name, kind: 'muni', overview, items });
 }
 

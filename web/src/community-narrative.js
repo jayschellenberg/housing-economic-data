@@ -15,6 +15,7 @@
 
 import { growthPhrase, joinAnd, COMMUTE_LOCAL, COMMUTE_SPLIT, WPG_COMMUTE_KM } from './census-narrative.js';
 import { classifyServices, servicesPara } from './service-tier.js';
+import { H, assembleBlocks, sentences, EFFECTIVE_DATE_NOTE } from './area-sections.js';
 
 // "Hanover (RM)" → "the RM of Hanover". Unorganized divisions and reserves read
 // as their own name.
@@ -47,34 +48,35 @@ const count = (f, k) => (Array.isArray(f?.[k]) ? f[k].length : Number(f?.[k] || 
 function locationPara(c, muni) {
   const where = muniPhrase(muni);
   const wpg = c.wpg?.km != null ? `roughly ${Math.max(5, Math.round(c.wpg.km / 5) * 5)} km ${c.wpg.dir} of Winnipeg` : null;
-  const parts = [];
-  if (c.isCentre) {
-    parts.push(`${c.name} is the main centre of ${where}${wpg ? `, ${wpg}` : ''}.`);
-  } else {
-    const fromCentre = c.centre ? `${kmWords(c.centre.km)} ${c.centre.dir} of ${c.centre.name}` : null;
-    const rel = [fromCentre, wpg].filter(Boolean);
-    parts.push(`${c.name} is a community in ${where}${rel.length ? `, ${joinAnd(rel)}` : ''}.`);
-  }
-  const on = [].concat(c.roads?.on || []);
-  if (on.length) parts.push(`It lies on ${joinAnd(on)}.`);
-  else if (c.roads?.near) parts.push(`${c.roads.near.route} passes ${kmWords(c.roads.near.km)} to the ${c.roads.near.dir}.`);
-  return parts.join(' ');
+  if (c.isCentre) return `${c.name} is the main centre of ${where}${wpg ? `, ${wpg}` : ''}.`;
+  const fromCentre = c.centre ? `${kmWords(c.centre.km)} ${c.centre.dir} of ${c.centre.name}` : null;
+  const rel = [fromCentre, wpg].filter(Boolean);
+  return `${c.name} is a community in ${where}${rel.length ? `, ${joinAnd(rel)}` : ''}.`;
 }
 
-function censusPara(c) {
+// Highway access (linkages): "It lies on PTH 12."
+function roadsSentence(c) {
+  const on = [].concat(c.roads?.on || []);
+  if (on.length) return `It lies on ${joinAnd(on)}.`;
+  if (c.roads?.near) return `${c.roads.near.route} passes ${kmWords(c.roads.near.km)} to the ${c.roads.near.dir}.`;
+  return null;
+}
+
+function growthPara(c) {
   const k = c.census;
-  if (!k?.pop21) return null;
-  const parts = [];
-  if (k.pop16 > 0) {
-    const rate = (Math.pow(k.pop21 / k.pop16, 1 / 5) - 1) * 100;
-    parts.push(`Between the 2016 and 2021 censuses, the community's population has ${growthPhrase(rate)}.`);
-  }
-  if (k.dwell > 0 && k.occ != null) {
-    const seasonal = 1 - k.occ / k.dwell;
-    if (seasonal >= SEASONAL_MOST) parts.push('Most of its dwellings are seasonal or recreational properties rather than year-round homes.');
-    else if (seasonal >= SEASONAL_SOME) parts.push('A notable share of its dwellings are seasonal or recreational properties.');
-  }
-  return parts.length ? parts.join(' ') : null;
+  if (!(k?.pop21 && k.pop16 > 0)) return null;
+  const rate = (Math.pow(k.pop21 / k.pop16, 1 / 5) - 1) * 100;
+  return `Between the 2016 and 2021 censuses, the community's population has ${growthPhrase(rate)}.`;
+}
+
+// Seasonal share of dwellings (land use composition).
+function seasonalSentence(c) {
+  const k = c.census;
+  if (!(k?.pop21 && k.dwell > 0 && k.occ != null)) return null;
+  const seasonal = 1 - k.occ / k.dwell;
+  if (seasonal >= SEASONAL_MOST) return 'Most of its dwellings are seasonal or recreational properties rather than year-round homes.';
+  if (seasonal >= SEASONAL_SOME) return 'A notable share of its dwellings are seasonal or recreational properties.';
+  return null;
 }
 
 // Facility groups (r/33) → prose items, in reading order.
@@ -246,15 +248,33 @@ export function buildCommunityNarrative(c, muni, { commute = null, commuteYear =
         (c.census ? '; Statistics Canada 2021 Census' : '') +
         (commute?.total > 0 ? `; commuting: ${commuteYear} Census (municipality)` : '') },
   ];
-  const push = (heading, text) => { if (text) blocks.push({ type: 'heading', text: heading }, { type: 'para', text }); };
-  push('Location and access', locationPara(c, muni));
-  push('Growth and housing', censusPara(c));
-  push('Community facilities', facilitiesPara(c));
-  push('Commuting', commutePara(c, muni, commute));
-  blocks.push({ type: 'heading', text: 'Appraiser notes (to complete)' });
-  blocks.push({ type: 'bullet', text: 'Character: [general feel, typical housing and condition of the community]' });
-  if (!Object.keys(c.facilities || {}).length) blocks.push({ type: 'bullet', text: 'Facilities: [none found in OpenStreetMap — describe local services, if any]' });
   const svc = communityServices(c);
+  const core = {
+    [H.location]: locationPara(c, muni),
+    [H.social]: growthPara(c),
+    [H.economic]: commutePara(c, muni, commute),
+    [H.environmental]: sentences(roadsSentence(c), facilitiesPara(c)),
+    [H.landUse]: seasonalSentence(c),
+  };
+  const assumptions = [
+    `Area level: community within ${muniPhrase(muni)}, located from its town and village map sheet; governmental forces are as for the municipality.`,
+    c.census ? 'Period: 2016 and 2021 Census figures for the community\'s own census area.' : 'Period: no census figures are published for the community on its own.',
+    EFFECTIVE_DATE_NOTE,
+  ];
+  const sources = [
+    `Location: Canadian Geographical Names Database / OpenStreetMap.`,
+    c.census ? 'Population and dwellings: Statistics Canada, 2016 and 2021 Census of Population.' : null,
+    `Facilities and services: OpenStreetMap, Statistics Canada Open Database of Healthcare Facilities, Manitoba Education school directory${c.corrected?.length ? ', local corrections' : ''}.`,
+    commute?.total > 0 ? `Commuting: Statistics Canada, ${commuteYear} Census of Population, place of work for ${muniPhrase(muni)}.` : null,
+  ];
+  const gaps = [
+    'Character: [general feel, typical housing and condition of the community]',
+    Object.keys(c.facilities || {}).length ? null : 'Facilities: [none found in OpenStreetMap — describe local services, if any]',
+    'Servicing: [piped water and sewer, or private wells, septic fields or lagoon]',
+    'Flood risk and nuisances: [designated flood area; drainage; lagoons, rail, heavy industry]',
+    'Life cycle: [growth, stability or decline, with the evidence]',
+  ];
+  blocks.splice(0, blocks.length, ...assembleBlocks(blocks, core, { assumptions, sources, gaps }));
   return { blocks, flags: communityFlags(c), tier: svc.tier.key, tables: [serviceTable(c, svc), commuteTable(muni, commute, commuteYear)].filter(Boolean) };
 }
 
