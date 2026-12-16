@@ -50,6 +50,9 @@ export const RELATIVE_BAND = 0.5;
 // 240 in 2016, 1,023 in 2021) keeps its comparisons but gets no growth sentence.
 export const SMALL_POP = 1000;
 export const JUMP_UP = 100;
+// A census boundary move worth a note (see regionStats).
+export const BOUNDARY_MIN_PEOPLE = 10;
+export const BOUNDARY_MIN_PCT = 1;
 export const JUMP_DOWN = -50;
 
 // Mainly industrial: OurWinnipeg Employment Lands over most of the area, or
@@ -126,6 +129,18 @@ export function regionStats(region, { years, period }) {
   const firstY = popYears[0] ?? null;
   const pop = (y) => (y ? pos(t[y].population) : null);
   const chg = (a, b) => (a && b && a !== b) ? (pop(b) - pop(a)) / pop(a) * 100 : null;
+  // Each census restates the previous census's population on its own boundaries
+  // (r/12c: population_prev_adj). The latest change is measured against that
+  // restated count, as Statistics Canada reports it; where the boundary moved,
+  // the long-run change is left out: the earlier counts cover a different area. A move counts when the restated
+  // count differs from the published one by 10+ people and over 1%.
+  const prevAdj = (y, p) => (y && p && Number(y) - Number(p) === 5) ? pos(t[y].population_prev_adj) : null;
+  const moved = (y, p) => {
+    const a = prevAdj(y, p), b = pop(p);
+    return a != null && b != null && Math.abs(a - b) >= BOUNDARY_MIN_PEOPLE && Math.abs(a - b) / b * 100 > BOUNDARY_MIN_PCT;
+  };
+  const boundaryMoves = popYears.slice(1).map((y, i) => [popYears[i], y]).filter(([p, y]) => moved(y, p)).map(([p, y]) => `${p}–${y}`);
+  const latestBase = prevAdj(lastY, prevY) ?? pop(prevY);
 
   // Dwelling mix from the latest census at or before the selected period that
   // carries type counts, so the housing sentence matches the period's demographics.
@@ -152,13 +167,14 @@ export function regionStats(region, { years, period }) {
     name: proseName(region?.name),
     pop: pop(lastY), popYear: lastY,
     popMin: popYears.length ? Math.min(...popYears.map(pop)) : null,
-    chg5: chg(prevY, lastY), chg5From: prevY,
-    chg15: chg(firstY, lastY), chg15From: firstY,
+    chg5: (prevY && lastY && latestBase) ? (pop(lastY) - latestBase) / latestBase * 100 : null, chg5From: prevY,
+    chg15: boundaryMoves.length ? null : chg(firstY, lastY), chg15From: firstY,
+    boundaryMoves,
     // Annualised rates for the prose: long run (earliest → latest census) and
     // the latest inter-census period.
-    rateLong: (firstY && lastY && firstY !== lastY) ? annual(pop(firstY), pop(lastY), lastY - firstY) : null,
+    rateLong: (!boundaryMoves.length && firstY && lastY && firstY !== lastY) ? annual(pop(firstY), pop(lastY), lastY - firstY) : null,
     rateLongYears: (firstY && lastY) ? lastY - firstY : null,
-    rateLatest: (prevY && lastY) ? annual(pop(prevY), pop(lastY), lastY - prevY) : null,
+    rateLatest: (prevY && lastY && latestBase) ? annual(latestBase, pop(lastY), lastY - prevY) : null,
     hhIncome: num(d?.median_hh_income),
     dwellingVal: num(d?.median_dwelling_val),
     rent: num(d?.median_rent),
@@ -803,6 +819,13 @@ export function buildCensusNarrative({ subject, benchmarks = [], years, period, 
     table.note = `Verify: the population ${s.chg5 > 0 ? 'more than doubled' : 'fell by more than half'} between the ` +
       `${s.chg5From} and ${s.popYear} censuses${s.chg5 > 0 && s.popMin < SMALL_POP ? ', from a small base' : ''}. Check whether this reflects ` +
       `${s.chg5 > 0 ? 'new housing' : 'demolitions'} or a change in how the census was tabulated before relying on the trend.`;
+  }
+
+  if (!table.note && s.boundaryMoves?.length) {
+    const last = s.boundaryMoves[s.boundaryMoves.length - 1];
+    table.note = `Statistics Canada changed this area's boundary (${joinAnd(s.boundaryMoves)}). ` +
+      (last.endsWith(String(s.popYear)) ? `The ${last} change uses the ${s.chg5From} population restated to the ${s.popYear} boundary, and ` : '') +
+      'the longer-run change is not shown because the earlier counts cover a different area.';
   }
 
   // Labour force by sector, subject vs benchmarks, sorted by the subject's
