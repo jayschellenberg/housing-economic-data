@@ -181,8 +181,10 @@ function card({ id, title, sub, blocks, flags = [], tables = [], tier = null, sk
       ${skill ? `<span class="inline-block rounded px-2 py-0.5 text-xs font-semibold bg-violet-100 text-violet-800" title="Researched and written to the neighbourhood-area-narrative skill; rebuilt every six months">Skill write-up · ${escapeHtml(skill.effectiveDate || '')}</span>` : ''}
       ${TIER_SHORT[tier] ? `<span class="inline-block rounded px-2 py-0.5 text-xs font-semibold ${TIER_CLS[tier]}" title="Service level from the data found — see Supporting figures">${escapeHtml(TIER_SHORT[tier])}</span>` : ''}
       ${edit ? `<span class="text-xs text-neutral-500 ml-1">saved ${escapeHtml(new Date(edit.editedAt).toLocaleDateString('en-CA'))}${edit.by ? ` by ${escapeHtml(edit.by)}` : ''}</span>` : ''}</p>
-    ${flags.map(f => `<div class="text-sm my-2 rounded border-2 border-red-500 bg-red-50 text-red-900 px-3 py-2" role="alert">
-      <p class="font-bold uppercase tracking-wide">⚠ Verify</p><p class="mt-1">${escapeHtml(f)}</p></div>`).join('')}
+    ${flags.length ? `<div class="text-sm my-2 rounded border-2 border-red-500 bg-red-50 text-red-900 px-3 py-2" role="alert">
+      <p class="font-bold uppercase tracking-wide">⚠ Verify${flags.length > 1 ? ` (${flags.length})` : ''}</p>
+      ${flags.length === 1 ? `<p class="mt-1">${escapeHtml(flags[0])}</p>`
+        : `<ul class="list-disc pl-5 mt-1 space-y-0.5">${flags.map(f => `<li>${escapeHtml(f)}</li>`).join('')}</ul>`}</div>` : ''}
     ${applied.map((s, i) => `
       <label class="block text-xs font-semibold text-neutral-500 uppercase tracking-wider mt-3 mb-1" for="nb-s-${i}-${escapeHtml(id)}">${escapeHtml(s.heading)}${s.stale ? ' <span class="normal-case text-amber-700">(generated text changed — compare)</span>' : ''}</label>
       <textarea id="nb-s-${i}-${escapeHtml(id)}" data-i="${i}" rows="2"

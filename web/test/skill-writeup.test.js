@@ -33,6 +33,8 @@ describe('checkWriteup (skill rules)', () => {
     expect(bad(r => { r.sections[1].text += ' The mill rate is 20.'; })).toMatch(/work-file/);
     expect(bad(r => { r.sections[5].text += ' Rental vacancy is low.'; })).toMatch(/Property-type/);
     expect(bad(r => { r.sections[0].text += ' It has 17,800 residents.'; })).toMatch(/Population/);
+    expect(bad(r => { r.sections[0].text += ' It had a population of 17,800 in 2021.'; })).toMatch(/Population/);
+    expect(bad(r => { r.sections[1].text += ' The lagoon has a design population of 32,150.'; })).not.toMatch(/Population/);
     expect(bad(r => { r.sections[2].text = 'Manufacturing leads.'; })).toMatch(/Based on Statistics Canada/);
     expect(bad(r => { r.sections[0].text += ' See [1].'; })).toMatch(/citation/);
   });

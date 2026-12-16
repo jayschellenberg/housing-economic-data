@@ -18,7 +18,8 @@ import { escapeHtml } from './escape.js';
 export const WORDS_MIN = 300;
 export const WORDS_MAX = 400;
 const STATCAN_LEAD = 'Based on Statistics Canada information,';
-const DEMO_LEAD = 'The following summarizes and compares the local area';
+// The lead-in may name the area it covers ("… compares the Rural Municipality of Gimli, which contains the community, …").
+const DEMO_LEAD = /^The following summarizes and compares the .+based on Statistics Canada Census data\.$/s;
 // Property-type language belongs in market modules, not the core narrative.
 const PROPERTY_TYPE = /\b(vacancy|vacancies|absorption|cap(italization)? rates?|lease rates?|rental market|the subject)\b/i;
 
@@ -49,10 +50,14 @@ export function checkWriteup(rec) {
   if (PROPERTY_TYPE.test(all)) errors.push(`Property-type or subject language: "${all.match(PROPERTY_TYPE)[0]}".`);
   const get = (h) => secs.find(s => s.heading === h)?.text || '';
   if (heads.length && !get(H.socioEconomic).startsWith(STATCAN_LEAD)) errors.push(`${H.socioEconomic} must open with "${STATCAN_LEAD}".`);
-  if (heads.length && !get(H.demographic).startsWith(DEMO_LEAD)) errors.push(`${H.demographic} must be the skill's lead-in sentence.`);
+  if (heads.length && !DEMO_LEAD.test(get(H.demographic).trim())) errors.push(`${H.demographic} must be the skill's lead-in sentence.`);
   if (heads.length && sentenceCount(get(H.conclusion)) !== 2) warnings.push(`${H.conclusion} should be two sentences.`);
-  // Population counts and growth rates live in the census table.
-  if (/\b\d{1,3}(,\d{3})+\s+(residents|people|persons)\b|\bpopulation (of|grew|increased|rose|fell)\b/i.test(all)) {
+  // Population counts and growth rates live in the census table. Servicing
+  // capacity ("a design population of 32,150", "capacity at about 22,000
+  // residents") is what the skill asks for, so those sentences are allowed.
+  const POP = /\b\d{1,3}(,\d{3})+\s+(residents|people|persons)\b|\bpopulation of \d|\bpopulation (grew|increased|rose|fell|declined)\b/i;
+  const CAPACITY = /capacity|design population|lagoon|treatment|plant|serv(e|es|ed|ing|icing)\b/i;
+  if (all.split(/(?<=[.!?])\s+/).some(t => POP.test(t) && !CAPACITY.test(t))) {
     errors.push('Population counts or growth belong in the census table, not the text.');
   }
   // Every statistic gives its period: a percentage or $ figure with no year in its sentence.
