@@ -23,6 +23,7 @@
 #     ODbL) — schools, churches, halls, rinks, stores, fuel, health care, etc.
 #   - Health care: Statistics Canada Open Database of Healthcare Facilities
 #     (ODHF v2, Open Government Licence – Canada) alongside OSM.
+#   - Hand-checked additions where OSM has gaps: r/lib/mb_facilities_manual.csv.
 #   - Schools to Grade 12: Manitoba Education's "Schools in Manitoba"
 #     directory (r/lib/mb_schools.R), matched on the school's mailing town.
 #   - Statistics Canada 2021 Census population and dwelling counts for
@@ -298,6 +299,14 @@ og <- ifelse(oh$source_class == "Rural Health Care Facility" & oh$type %in% c("H
 oh <- st_transform(st_sf(group = og, name = oh$name, src = "odhf", geometry = st_geometry(oh))[!is.na(og), ], CRS_M)
 fac <- rbind(fac, oh)
 message(sprintf("[33] %d health facilities from the ODHF", nrow(oh)))
+# Hand-checked facilities OpenStreetMap is missing (r/lib/mb_facilities_manual.csv),
+# placed at the community's own point.
+man <- read.csv(file.path(repo_root, "r", "lib", "mb_facilities_manual.csv"), comment.char = "#",
+                stringsAsFactors = FALSE, encoding = "UTF-8")
+mi <- match(fold(man$community), fold(com$name))
+if (anyNA(mi)) stop("[33] mb_facilities_manual.csv: unknown community: ", paste(man$community[is.na(mi)], collapse = ", "))
+fac <- rbind(fac, st_sf(group = man$group, name = man$name, src = "manual", geometry = st_geometry(com)[mi]))
+message(sprintf("[33] %d hand-checked facilities", nrow(man)))
 # Public / First Nations schools that teach Grade 12, by mailing town (the
 # service-tier rubric's "school to Grade 12"; OSM has no grade levels).
 sch <- mb_school_directory(cache_dir, "housing-economic-data r/33")

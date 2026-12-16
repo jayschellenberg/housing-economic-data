@@ -131,7 +131,10 @@ centres over 500; First Nations reserves, unorganized territory and Winnipeg exc
      Interlake 53, Parklands and North 54). Batched coordinates come back OUT OF ORDER.
    - Capital Planning Region membership: read the regulation M.R. 84/2025 as amended
      (web2.gov.mb.ca/laws/regs/current/084-2025.php). The gov.mb.ca CPR web page lagged it.
-5. After the run: re-run `checkWriteup` on every record, check every unemployment sentence
+5. After the run: add any facility the agents found that the fact packs missed (a grocery
+   store, bank or credit union, clinic) to `r/lib/mb_facilities_manual.csv` with its source,
+   and re-run `Rscript r/33_build_mb_communities.R`; re-check the existing rows while there.
+   Re-run `checkWriteup` on every record, check every unemployment sentence
    against the figures, and grep CPR statements against the regulation.
 6. Copy the records to `AppMarketData-Internal\Neighbourhood\skill\` and run
    `node web/scripts/build-neighbourhood.mjs`.
