@@ -12,7 +12,7 @@ const good = () => ({
     { heading: H.governmental, text: `The City has piped water and sewer. ${filler(40)}.` },
     { heading: H.socioEconomic, text: `Based on Statistics Canada information, manufacturing leads. Unemployment was 4.1% in November 2026. ${filler(40)}.` },
     { heading: H.demographic, text: 'The following summarizes and compares the local area across various demographic attributes and income levels, relative to Winnipeg and Manitoba, based on Statistics Canada Census data.' },
-    { heading: H.environmental, text: `PTH 12 runs north to Winnipeg. ${filler(40)}.` },
+    { heading: H.environmental, text: `PTH 12 runs north to Winnipeg. The city has a hospital, an RCMP detachment, grocery stores, banks and schools to Grade 12. ${filler(30)}.` },
     { heading: H.landUse, text: `Commercial uses line Main Street.\n\nNew housing is in the south. ${filler(40)}.` },
     { heading: H.conclusion, text: 'Steinbach is the main service centre of the region. Growth is expected to continue.' },
   ],
@@ -37,11 +37,16 @@ describe('checkWriteup (skill rules)', () => {
     expect(bad(r => { r.sections[1].text += ' The lagoon has a design population of 32,150.'; })).not.toMatch(/Population/);
     expect(bad(r => { r.sections[2].text = 'Manufacturing leads.'; })).toMatch(/Based on Statistics Canada/);
     expect(bad(r => { r.sections[0].text += ' See [1].'; })).toMatch(/citation/);
+    expect(bad(r => { r.sections[1].text += ' Zoning By-law 2245 applies.'; })).toMatch(/by-law number/);
+    expect(bad(r => { r.sections[0].text += ' The area is defined by the municipal boundary.'; })).toMatch(/municipal boundary/);
+    expect(bad(r => { r.sections[0].text += ' It is a vibrant community.'; })).toMatch(/Marketing language: "vibrant"/);
   });
   it('warns on word count, conclusion length and undated statistics', () => {
     const r = good(); r.sections[6].text = 'One sentence only.'; r.sections[0].text += ' Rents rose 5%.';
     const w = checkWriteup(r).warnings.join(' ');
     expect(w).toMatch(/two sentences/);
+    const thin = good(); thin.sections[4].text = `PTH 12 runs north. ${filler(40)}.`;
+    expect(checkWriteup(thin).warnings.join(' ')).toMatch(/few local services/);
     expect(w).toMatch(/No period given for: "Rents rose 5%\."/);
     const short = good(); short.sections.forEach(s => { s.text = s.text.split(' word0')[0]; });
     expect(checkWriteup(short).warnings.join(' ')).toMatch(/words; the skill asks for 300 to 400/);

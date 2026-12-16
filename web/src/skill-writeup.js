@@ -23,6 +23,10 @@ const DEMO_LEAD = /^The following summarizes and compares the .+based on Statist
 // Property-type language belongs in market modules, not the core narrative.
 const PROPERTY_TYPE = /\b(vacancy|vacancies|absorption|cap(italization)? rates?|lease rates?|rental market|the subject)\b/i;
 
+const BYLAW = /\bBy-?law\s+(No\.?\s*)?\d[\w-]*/i;
+const BOUNDARY_FILLER = /\bdefined by the (municipal|city|town|village)?\s*boundar/i;
+const MARKETING = /\b(vibrant|thriving|nestled|picturesque|charming|bustling|world[- ]class|premier|ideal(ly)?|perfect(ly)?|beautiful|gateway to|rich (history|heritage)|best of both worlds|close[- ]knit|dynamic|stunning|breathtaking|unparalleled|second to none)\b/i;
+const SERVICES = [/hospital|health cent|clinic|medical/i, /RCMP|police/i, /grocer/i, /bank|credit union/i, /school|Grade 12|collegiate/i];
 const wordsOf = (t) => String(t || '').trim().split(/\s+/).filter(Boolean).length;
 /** Core narrative words including headings, as the skill counts them. */
 export function wordCount(sections = []) {
@@ -48,7 +52,14 @@ export function checkWriteup(rec) {
   if (/\*\*|^#|\[[^\]]*\]|\[\d+\]/m.test(all)) errors.push('Contains markdown, a placeholder or a citation marker.');
   if (/\bmill rate|\bmills?\b.*\btax|\btax rate/i.test(all)) errors.push('Mill rates and tax comparisons belong in the work-file, not the text.');
   if (PROPERTY_TYPE.test(all)) errors.push(`Property-type or subject language: "${all.match(PROPERTY_TYPE)[0]}".`);
+  // House rules (Jay, 2026-12-16): no by-law numbers, no boundary filler, no marketing words.
+  if (BYLAW.test(all)) errors.push(`Quotes a by-law number: "${all.match(BYLAW)[0]}".`);
+  if (BOUNDARY_FILLER.test(all)) errors.push('Says the area is defined by the municipal boundary; leave that out.');
+  const sales = all.match(MARKETING);
+  if (sales) errors.push(`Marketing language: "${sales[0]}".`);
   const get = (h) => secs.find(s => s.heading === h)?.text || '';
+  const svcHits = SERVICES.filter(re => re.test(get(H.environmental))).length;
+  if (heads.length && svcHits < 3) warnings.push(`${H.environmental} names few local services (health care, policing, grocery, banking, schooling).`);
   if (heads.length && !get(H.socioEconomic).startsWith(STATCAN_LEAD)) errors.push(`${H.socioEconomic} must open with "${STATCAN_LEAD}".`);
   if (heads.length && !DEMO_LEAD.test(get(H.demographic).trim())) errors.push(`${H.demographic} must be the skill's lead-in sentence.`);
   if (heads.length && sentenceCount(get(H.conclusion)) !== 2) warnings.push(`${H.conclusion} should be two sentences.`);
