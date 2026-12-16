@@ -223,7 +223,7 @@ export async function exportIndicatorsToExcel({ catalog, shards }) {
   meta.getColumn(9).width = 70;
   meta.addRow([]);
   meta.addRow(['Exported', new Date().toISOString().slice(0, 10)]);
-  meta.addRow(['App', 'https://housing-economic-data.vercel.app/']);
+  meta.addRow(['App', 'https://data.jksmaps.com/']);
   meta.addRow(['Caveats', 'Public data, see source URLs for definitions. Verify before relying on for appraisals.']);
 
   const buf = await wb.xlsx.writeBuffer();
@@ -288,7 +288,7 @@ export async function exportChartDataToExcel(charts, { filename, heading }) {
   [45, 70, 40, 55].forEach((w, i) => { src.getColumn(i + 1).width = w; });
   src.addRow([]);
   src.addRow(['Exported', new Date().toISOString().slice(0, 10)]);
-  src.addRow(['App', 'https://housing-economic-data.vercel.app/']);
+  src.addRow(['App', 'https://data.jksmaps.com/']);
   src.addRow(['Caveats', 'Public data, see source links for definitions. Verify before relying on for appraisals.']);
 
   const buf = await wb.xlsx.writeBuffer();
