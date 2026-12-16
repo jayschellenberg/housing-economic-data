@@ -73,7 +73,7 @@ export function checkWriteup(rec) {
   }
   // Every statistic gives its period: a percentage or $ figure with no year in its sentence.
   for (const sent of all.split(/(?<=[.!?])\s+/)) {
-    if (/\d(\.\d+)?\s?%|\$\s?\d/.test(sent) && !/\b(19|20)\d{2}\b/.test(sent)) warnings.push(`No period given for: "${sent.trim().slice(0, 90)}"`);
+    if (/\d(\.\d+)?\s?%|\$\s?\d/.test(sent) && !/\b(19|20)\d{2}\b|\b(that|the same) (census|year|month|period)\b/i.test(sent)) warnings.push(`No period given for: "${sent.trim().slice(0, 90)}"`);
   }
   return { errors, warnings, words: n };
 }
