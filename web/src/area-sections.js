@@ -2,12 +2,13 @@
  * Area write-up layout, shared by the census narrative (municipalities,
  * Winnipeg areas, the Census Profile tab) and the community narrative.
  *
- * Follows the neighbourhood-area-narrative-mb skill (Jason, 2026-12-16), which
+ * Follows the neighbourhood-area-narrative-mb skill (Jason, 2026-12-16, headings
+ * as revised that day), which
  * rests on The Appraisal of Real Estate, 3rd Canadian Ed., Ch. 3 and 4 and the
  * AIC residential guidelines: a core narrative under seven headings, broad to
  * specific, then the work-file lists. Order on the page:
  *
- *   Assumptions → 1 Location … 7 Area conclusion → Sources → Data gaps
+ *   Assumptions → Location … Conclusion → Sources → Data gaps
  *
  * Assumptions, Sources and Data gaps are work-file material: the one-paragraph
  * copy leaves them out, and the Word export can. The prose stays general
@@ -17,25 +18,39 @@
 
 export const H = {
   assumptions: 'Assumptions',
-  location: 'Location and boundaries',
-  social: 'Social forces',
-  economic: 'Economic forces',
-  governmental: 'Governmental forces',
-  environmental: 'Environmental forces and linkages',
-  landUse: 'Land use composition and life cycle',
-  conclusion: 'Area conclusion',
+  location: 'Location',
+  governmental: 'Governmental Forces',
+  socioEconomic: 'Social and Economic Forces',
+  demographic: 'Demographic and Housing Overview',
+  environmental: 'Environmental Forces and Linkages',
+  landUse: 'Land Use and Life Cycle',
+  conclusion: 'Conclusion',
   sources: 'Sources',
   gaps: 'Data gaps',
 };
 
-/** Core narrative headings, in order (skill sections 1–7). */
-export const CORE_HEADINGS = [H.location, H.social, H.economic, H.governmental, H.environmental, H.landUse, H.conclusion];
+/** Core narrative headings, in the skill's order, exactly as written there. */
+export const CORE_HEADINGS = [H.location, H.governmental, H.socioEconomic, H.demographic, H.environmental, H.landUse, H.conclusion];
 
 /** Work-file sections: not part of the report text. */
 export const WORKFILE_HEADINGS = [H.assumptions, H.sources, H.gaps];
 
 /** The conclusion is the appraiser's judgement: the tool leaves a placeholder. */
-export const CONCLUSION_STUB = '[Two to four sentences: overall appeal of the area, demand outlook, and its key strengths and weaknesses. No reference to the subject or to a property type.]';
+export const CONCLUSION_STUB = "[Two sentences: the area's role (e.g. main service and employment centre of the region) and its growth or servicing outlook. No reference to the subject or to a property type.]";
+
+/**
+ * The Demographic and Housing Overview is one lead-in sentence; the census
+ * comparison table follows it in the report (the tab's supporting figures).
+ */
+export function demographicLeadIn({ wpg = false } = {}) {
+  return `The following summarizes and compares the local area across various demographic attributes and income levels, relative to ${wpg ? 'the City of Winnipeg' : 'Winnipeg'} and Manitoba, based on Statistics Canada Census data.`;
+}
+
+/** "Based on Statistics Canada information, employment is led by …" */
+export function statcanLead(text) {
+  if (!text) return null;
+  return `Based on Statistics Canada information, ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+}
 
 export const EFFECTIVE_DATE_NOTE = 'Effective date: not set. Each figure is as of the date given under Sources.';
 

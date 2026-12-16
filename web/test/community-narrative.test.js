@@ -33,9 +33,9 @@ describe('community narrative', () => {
     expect(t).toContain('PTH 12 passes about 3 km to the east.');
   });
 
-  it('reads growth and seasonal dwellings from the census, without numbers', () => {
+  it('reads seasonal dwellings from the census, without numbers; growth stays out of the prose (skill)', () => {
     const t = paras(buildCommunityNarrative({ ...base, census: { pop21: 2828, pop16: 2279, dwell: 883, occ: 858 } }, 'Hanover (RM)').blocks);
-    expect(t).toContain("Between the 2016 and 2021 censuses, the community's population has grown strongly.");
+    expect(t).not.toMatch(/population has/);
     const lake = paras(buildCommunityNarrative({ ...base, census: { pop21: 300, pop16: 300, dwell: 900, occ: 300 } }, 'Gimli (RM)').blocks);
     expect(lake).toContain('Most of its dwellings are seasonal or recreational properties');
     expect(lake).not.toMatch(/\b(300|900)\b|%/);
@@ -91,7 +91,7 @@ describe('community narrative', () => {
     const commute = { total: 5125, withinCsd: 1490, otherCsdSameCd: 2830, otherCd: 775, otherProv: 30 };
     const nar = buildCommunityNarrative({ ...base, name: 'Blumenort' }, 'Hanover (RM)', { commute, commuteYear: '2021' });
     const t = paras(nar.blocks);
-    expect(t).toContain('Like much of the RM of Hanover, Blumenort is largely a commuter community: most employed residents ' +
+    expect(t).toContain('Based on Statistics Canada information, like much of the RM of Hanover, Blumenort is largely a commuter community: most employed residents ' +
       'commute outside the municipality for work, mainly to nearby Steinbach, with some travelling to Winnipeg.');
     expect(t).not.toMatch(/%|5125/);
     expect(nar.tables[1].rows.map(r => r.values[0])).toEqual(['29%', '55%', '15%', '1%']);
@@ -100,7 +100,7 @@ describe('community narrative', () => {
     expect(local.blocks.some(b => b.text === 'Commuting')).toBe(false);
     // Winnipeg the main destination, a mid-sized local share.
     const split = paras(buildCommunityNarrative(base, 'Taché (RM)', { commute: { total: 100, withinCsd: 45, otherCsdSameCd: 5, otherCd: 50, otherProv: 0 } }).blocks);
-    expect(split).toContain('As across the RM of Taché, many employed residents commute outside the municipality for work, mainly to Winnipeg.');
+    expect(split).toContain('as across the RM of Taché, many employed residents commute outside the municipality for work, mainly to Winnipeg.');
   });
 
   it('flags names that need checking and lists the overview communities', () => {

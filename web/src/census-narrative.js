@@ -17,7 +17,7 @@
 
 import { miss, fInt, fUsd } from './format.js';
 import { servicesPara } from './service-tier.js';
-import { H, assembleBlocks, sentences, compiled, EFFECTIVE_DATE_NOTE } from './area-sections.js';
+import { H, assembleBlocks, sentences, compiled, demographicLeadIn, statcanLead, EFFECTIVE_DATE_NOTE } from './area-sections.js';
 
 // Subject ÷ benchmark ratio → phrase. Ordered high → low; first match wins.
 // Wide bands on purpose: the prose should say "below", not split hairs.
@@ -95,7 +95,6 @@ export const growthPhrase = (rate)  => GROWTH_CLASSES.find(g => rate >= g.min).p
 // Compound annual rate (% per year) between two counts `years` apart.
 const annual = (from, to, years) =>
   (from > 0 && to > 0 && years > 0) ? (Math.pow(to / from, 1 / years) - 1) * 100 : null;
-const spanWords = (n) => ({ 5: 'five', 10: 'ten', 15: 'fifteen', 20: 'twenty' }[n] || String(n));
 
 const fPct1s = (v) => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}%`;   // signed, typographic minus
 const fPct0  = (v) => `${Math.round(v)}%`;
@@ -193,26 +192,6 @@ export function industryStats(industry, uid, period) {
 // "provincial"; anything else by its prose name ("the Winnipeg CMA").
 const isMetro = (name) => / (CMA|CA)$/.test(name);
 const bmNoun = (b) => b.level === 'PR' ? 'the province' : (isMetro(b.name) ? `the ${b.name}` : b.name);
-const bmAdj  = (b) => b.level === 'PR' ? 'provincial' : b.name;
-// "the provincial and Winnipeg CMA levels" / "the provincial level"
-const levelsOf = (bs) => `the ${joinAnd(bs.map(bmAdj))} level${bs.length > 1 ? 's' : ''}`;
-
-// One comparison clause for a metric across all benchmarks: a single phrase
-// when every benchmark reads the same ("below the provincial and Winnipeg CMA
-// levels"), otherwise one phrase per benchmark.
-function compareAll(value, benchmarks, key) {
-  if (value == null) return null;
-  const parts = benchmarks.filter(b => b.stats[key] > 0)
-    .map(b => ({ b, phrase: ratioPhrase(value / b.stats[key]) }));
-  if (!parts.length) return null;
-  if (parts.every(p => p.phrase === parts[0].phrase)) return `${parts[0].phrase} ${levelsOf(parts.map(p => p.b))}`;
-  const each = parts.map(p => `${p.phrase} ${levelsOf([p.b])}`);
-  // "but" only when the readings point different ways ("below X but broadly
-  // in line with Y"); "well below X and below Y" otherwise.
-  const sense = (ph) => ph.includes('above') ? 1 : ph.includes('below') ? -1 : 0;
-  const differ = parts.length === 2 && sense(parts[0].phrase) !== sense(parts[1].phrase);
-  return each.length === 2 ? `${each[0]} ${differ ? 'but' : 'and'} ${each[1]}` : joinAnd(each);
-}
 
 // ---- Winnipeg mode: where a neighbourhood / cluster / community area sits --
 // From wpg_nbhd_context.json (r/29). General wording again: downtown distance
@@ -332,105 +311,6 @@ function accessSentence(name, hw) {
   const roads = accessClause(hw);
   if (!roads) return null;
   return roads.startsWith('is ') ? `${name} ${roads}.` : roads;
-}
-
-// How the population has trended against the benchmarks — no counts.
-function growthSentence(s, benchmarks) {
-  const parts = [];
-  if (s.rateLong != null) {
-    const span = s.rateLongYears === 5 ? 'Between the last two censuses' : `Over the past ${spanWords(s.rateLongYears)} years`;
-    let t = `${span}, the population has ${growthPhrase(s.rateLong)}`;
-    // Flag a latest census that runs against the long-run trend.
-    if (s.rateLongYears > 5 && s.rateLatest != null) {
-      if (s.rateLong >= -0.4 && s.rateLatest <= -0.4) t += ', with a slight decline in the most recent census period';
-      else if (s.rateLong < 0.4 && s.rateLatest >= 0.9) t += ', with renewed growth in the most recent census period';
-    }
-    const rel = benchmarks.map(b => {
-      // Like with like: the benchmark's rate over the subject's span.
-      const br = b.stats.rateLongYears === s.rateLongYears ? b.stats.rateLong
-        : (s.rateLongYears === 5 ? b.stats.rateLatest : null);
-      if (br == null) return null;
-      const diff = s.rateLong - br;
-      return { b, br, how: diff > RELATIVE_BAND ? 'faster than' : diff < -RELATIVE_BAND ? 'more slowly than' : 'in line with' };
-    }).filter(Boolean);
-    if (rel.length) {
-      if (s.rateLong < 0.4) {
-        // Stable / declining subject: contrast rather than pace it.
-        const growers = rel.filter(r => r.br >= 0.4).map(r => bmNoun(r.b));
-        if (growers.length) t += `, while ${joinAnd(growers)} continued to grow`;
-      } else if (rel.every(r => r.how === rel[0].how)) {
-        t += `, ${rel[0].how} ${joinAnd(rel.map(r => bmNoun(r.b)))}`;
-      } else {
-        t += `, ${joinAnd(rel.map(r => `${r.how} ${bmNoun(r.b)}`))}`;
-      }
-    }
-    parts.push(t + '.');
-  }
-  return parts.length ? parts.join(' ') : null;
-}
-
-// Median-age gap (subject minus benchmark, years) → phrase. Winnipeg mode
-// opens its demographics with it, as Jason's reports do.
-export const AGE_BANDS = [
-  { min: 3,         phrase: 'noticeably older than' },
-  { min: 1,         phrase: 'slightly older than' },
-  { min: -1,        phrase: 'similar in age to' },
-  { min: -3,        phrase: 'slightly younger than' },
-  { min: -Infinity, phrase: 'noticeably younger than' },
-];
-function ageSentence(s, benchmarks) {
-  if (s.medianAge == null) return null;
-  const parts = benchmarks.filter(b => b.stats.medianAge != null)
-    .map(b => ({ b, phrase: AGE_BANDS.find(x => s.medianAge - b.stats.medianAge >= x.min).phrase }));
-  if (!parts.length) return null;
-  const groups = [];
-  for (const p of parts) {
-    const g = groups.find(x => x.phrase === p.phrase);
-    if (g) g.nouns.push(bmNoun(p.b)); else groups.push({ phrase: p.phrase, nouns: [bmNoun(p.b)] });
-  }
-  const text = groups.length === 1 ? `${groups[0].phrase} ${joinAnd(groups[0].nouns)} overall`
-    : groups.map(g => `${g.phrase} ${joinAnd(g.nouns)}`).join(' but ');
-  return `The local population is ${text}.`;
-}
-
-// Social forces (skill section 2): population trend and age profile. Small
-// Winnipeg areas get the "indicative" caution instead of comparisons.
-function socialPara(s, benchmarks, { wpg = false, small = false, industrial = false } = {}) {
-  const parts = [];
-  if (wpg && small) {
-    parts.push(industrial ? `${s.name} is mainly industrial, with a small resident population.`
-      : `${s.name} has a small resident population.`);
-    parts.push('Census figures for so few households can shift sharply from one census to the next, so they are best read as indicative.');
-    return parts.join(' ');
-  }
-  if (wpg && industrial) parts.push(`${s.name} is mainly industrial; the census figures describe its residential areas.`);
-  // Growth off a small base (an earlier census under SMALL_POP) is a ratio of
-  // tiny numbers, or a tabulation change: no growth sentence; the table note flags it.
-  const smallBase = wpg && s.popMin != null && s.popMin < SMALL_POP;
-  for (const t of [smallBase ? null : growthSentence(s, benchmarks), ageSentence(s, benchmarks)]) if (t) parts.push(t);
-  return parts.length ? parts.join(' ') : null;
-}
-
-// Incomes, home values and rents vs the benchmarks, grouped where they read
-// the same: "Household incomes and home values are below …, while rents are
-// broadly in line with …" (economic forces).
-function marketSentence(s, benchmarks, { small = false } = {}) {
-  const metrics = small ? [] : [
-    { key: 'hhIncome',    noun: 'household incomes', v: s.hhIncome },
-    { key: 'dwellingVal', noun: 'home values',       v: s.dwellingVal },
-    { key: 'rent',        noun: 'rents',             v: s.rent },
-  ].map(m => ({ ...m, clause: compareAll(m.v, benchmarks, m.key) })).filter(m => m.clause);
-  if (!metrics.length) return null;
-  const groups = [];
-  for (const m of metrics) {
-    const g = groups.find(x => x.clause === m.clause);
-    if (g) g.nouns.push(m.noun); else groups.push({ clause: m.clause, nouns: [m.noun] });
-  }
-  const clauses = groups.map(g => `${joinAnd(g.nouns)} are ${g.clause}`);
-  const sentence = clauses.length === 1 ? clauses[0]
-    : clauses.length === 2 ? `${clauses[0]}, while ${clauses[1]}`
-    : `${clauses.slice(0, -1).join(', ')}, and ${clauses[clauses.length - 1]}`;
-  return capitalise(sentence) + '.';
 }
 
 // Housing tenure, mix and age (land use composition): "Housing is mostly
@@ -829,11 +709,18 @@ export function buildCensusNarrative({ subject, benchmarks = [], years, period, 
   const devText = isWpg ? developmentPara(sCtx?.permits, s.households, { small }) : null;
   const linkText = isWpg ? wpgLinkages(sCtx, subject.level) : accessSentence(s.name, sHw);
 
+  // Small or mainly industrial Winnipeg areas: say so ahead of the census table.
+  const caution = !isWpg ? null : small
+    ? `${industrial ? `${s.name} is mainly industrial, with a small resident population` : `${s.name} has a small resident population`}; census figures for so few households can shift sharply from one census to the next, so they are best read as indicative.`
+    : industrial ? `${s.name} is mainly industrial; the census figures describe its residential areas.` : null;
+
+  // Headings and content per the skill: growth, age, incomes, values and
+  // rents are not narrated; the census comparison table carries them.
   const core = {
     [H.location]: locationPara(s, sHw, wpgText),
-    [H.social]: socialPara(s, bm, { wpg: isWpg, small, industrial }),
-    [H.economic]: sentences(economyPara(s, sInd, bm, { hw: sHw, employers, wpg: isWpg, small }), marketSentence(s, bm, { small })),
     [H.governmental]: planText,
+    [H.socioEconomic]: statcanLead(economyPara(s, sInd, bm, { hw: sHw, employers, wpg: isWpg, small })),
+    [H.demographic]: sentences(demographicLeadIn({ wpg: isWpg }), caution),
     [H.environmental]: sentences(linkText, svcText, schoolText),
     [H.landUse]: sentences(luText, housingStockPara(s, { wpg: isWpg, vintage: ch?.vintage }), devText, lifeText),
   };
@@ -867,27 +754,25 @@ export function buildCensusNarrative({ subject, benchmarks = [], years, period, 
   // What the skill asks for that the data does not cover yet.
   const gaps = isWpg ? [
     wpgText ? null : 'Location: [boundary streets; nearby major thoroughfares; rivers]',
-    'Labour force: [unemployment and participation for the Winnipeg CMA, Labour Force Survey; one sentence of city-wide context]',
-    planText ? null : 'Development plan: [OurWinnipeg / Complete Communities designation and its effect on intensification]',
-    'Taxation: [City of Winnipeg mill rate; city-wide context only]',
-    'Flood risk and nuisances: [river flood risk and dike protection; rail yards, heavy industry or other area-wide nuisances]',
-    luText ? null : 'Zoning and land use: [predominant zoning; commercial strips; parks and open space]',
+    planText ? null : 'Governmental: [OurWinnipeg / Complete Communities designation and its effect on intensification]',
+    'Economic risk and unemployment: [main economic risk, stated plainly; Winnipeg CMA vs Manitoba unemployment with month and year, Labour Force Survey]',
+    'Environmental: [main hazard (river flooding, overland runoff) and the protection in place; transit and Perimeter Highway access]',
+    luText ? null : 'Land use: [commercial and industrial corridors by street name; where new development is occurring]',
     lifeText ? null : 'Life cycle: [growth, stability, decline or revitalization, with the evidence]',
     schoolText ? 'Character: [general feel and condition of the area]'
       : 'Schools and character: [schools serving the neighbourhood; general feel and condition of the area]',
+    'Mill rate: [City of Winnipeg mill rate, for the work-file only]',
   ] : [
     linkText ? null : 'Location and access: [where the community sits relative to Winnipeg; highways serving it]',
+    'Governmental: [planning district or municipal development plan; servicing type (piped water and sewer, or private systems / lagoon) and capacity with its time horizon]',
     employers.length ? null
       : sInd ? 'Major employers: [name the principal local employers — enter them under Local inputs below]'
       : 'Economic base and major employers: [agriculture / manufacturing / tourism / services — name the principal employers]',
-    'Labour force: [unemployment rate for the economic region, Labour Force Survey; label it as regional]',
-    'Construction activity: [building permit value and housing starts, municipal permit reports or CMHC]',
-    'Development plan and zoning: [governing development plan, its growth areas and the general zoning pattern; policy on subdividing farmland]',
-    'Servicing: [piped water and sewer, or private wells, septic fields or lagoon; capacity]',
-    'Taxation: [mill rate and tax burden against nearby municipalities]',
+    'Economic risk and unemployment: [main economic risk, stated plainly; economic region vs Manitoba unemployment with month and year, Labour Force Survey]',
     svcText ? null : 'Services and amenities: [full-service / limited-service — tick the services checklist below to fill this in]',
-    'Flood risk and nuisances: [designated flood area or Red River Valley Special Management Area; topography and drainage; lagoons, landfills, rail yards]',
-    'Land use and life cycle: [mix and location of residential, commercial, industrial and institutional areas; build-out; life-cycle stage with the evidence]',
+    'Environmental: [main hazard (flood, overland runoff) and the protection in place]',
+    'Land use and life cycle: [commercial and industrial areas by street or corridor; where new development is occurring; life-cycle stage]',
+    'Mill rate: [mill rate against nearby municipalities, for the work-file only]',
   ];
   const blocks = assembleBlocks(head, core, { assumptions, sources, gaps });
 
@@ -903,6 +788,7 @@ export function buildCensusNarrative({ subject, benchmarks = [], years, period, 
     rows: [
       row(`Population change, ${s.chg5From || 'prior'}–${s.popYear || 'latest'}`, c => pct1(c.chg5)),
       row(`Population change, ${s.chg15From || 'earliest'}–${s.popYear || 'latest'}`, c => pct1(c.chg15)),
+      row(`Median age (${period})`, c => (c.medianAge == null ? '**' : c.medianAge.toFixed(1))),
       row(`Median household income (${incomeYear(period)})`, c => fUsd(c.hhIncome)),
       row(`Median dwelling value (${period})`, c => fUsd(c.dwellingVal)),
       row(`Median monthly rent (${period})`, c => fUsd(c.rent)),

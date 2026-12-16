@@ -31,15 +31,15 @@ describe('skill layout (neighbourhood-area-narrative-mb)', () => {
     expect(bullets).toContain('Area level: Whole municipality');
     expect(bullets).toContain('population trend 2011 to 2021');
     expect(bullets).toContain('Manitoba Road Network 2023; straight-line distance to the city limits (compiled 2026-11-02)');
-    expect(bullets).toMatch(/^Servicing: \[/m);
-    expect(bullets).toMatch(/^Flood risk and nuisances: \[/m);
+    expect(bullets).toMatch(/^Governmental: \[.*servicing type/m);
+    expect(bullets).toMatch(/^Environmental: \[main hazard/m);
   });
 
   it('a community write-up uses the same headings', () => {
     const c = { name: 'Kleefeld', centre: { name: 'Steinbach', km: 20, dir: 'north' }, roads: { on: ['PTH 59'] },
       census: { pop21: 800, pop16: 700 }, facilities: { school: ['Kleefeld School'] } };
     const { blocks } = buildCommunityNarrative(c, 'Hanover (RM)');
-    expect(heads(blocks)).toEqual([H.assumptions, H.location, H.social, H.environmental, H.conclusion, H.sources, H.gaps]);
+    expect(heads(blocks)).toEqual([H.assumptions, H.location, H.environmental, H.conclusion, H.sources, H.gaps]);
   });
 
   it('copy and Word leave out work-file material as asked', () => {

@@ -13,9 +13,9 @@
 // web/scripts/data/mb_community_corrections.csv adds or removes facilities by
 // hand, applied by applyCorrections() before the write-ups are built.
 
-import { growthPhrase, joinAnd, COMMUTE_LOCAL, COMMUTE_SPLIT, WPG_COMMUTE_KM } from './census-narrative.js';
+import { joinAnd, COMMUTE_LOCAL, COMMUTE_SPLIT, WPG_COMMUTE_KM } from './census-narrative.js';
 import { classifyServices, servicesPara } from './service-tier.js';
-import { H, assembleBlocks, sentences, EFFECTIVE_DATE_NOTE } from './area-sections.js';
+import { H, assembleBlocks, sentences, statcanLead, EFFECTIVE_DATE_NOTE } from './area-sections.js';
 
 // "Hanover (RM)" → "the RM of Hanover". Unorganized divisions and reserves read
 // as their own name.
@@ -60,13 +60,6 @@ function roadsSentence(c) {
   if (on.length) return `It lies on ${joinAnd(on)}.`;
   if (c.roads?.near) return `${c.roads.near.route} passes ${kmWords(c.roads.near.km)} to the ${c.roads.near.dir}.`;
   return null;
-}
-
-function growthPara(c) {
-  const k = c.census;
-  if (!(k?.pop21 && k.pop16 > 0)) return null;
-  const rate = (Math.pow(k.pop21 / k.pop16, 1 / 5) - 1) * 100;
-  return `Between the 2016 and 2021 censuses, the community's population has ${growthPhrase(rate)}.`;
 }
 
 // Seasonal share of dwellings (land use composition).
@@ -249,10 +242,10 @@ export function buildCommunityNarrative(c, muni, { commute = null, commuteYear =
         (commute?.total > 0 ? `; commuting: ${commuteYear} Census (municipality)` : '') },
   ];
   const svc = communityServices(c);
+  // Per the skill, growth rates are not narrated (they belong in a census table).
   const core = {
     [H.location]: locationPara(c, muni),
-    [H.social]: growthPara(c),
-    [H.economic]: commutePara(c, muni, commute),
+    [H.socioEconomic]: statcanLead(commutePara(c, muni, commute)),
     [H.environmental]: sentences(roadsSentence(c), facilitiesPara(c)),
     [H.landUse]: seasonalSentence(c),
   };
@@ -270,9 +263,9 @@ export function buildCommunityNarrative(c, muni, { commute = null, commuteYear =
   const gaps = [
     'Character: [general feel, typical housing and condition of the community]',
     Object.keys(c.facilities || {}).length ? null : 'Facilities: [none found in OpenStreetMap — describe local services, if any]',
-    'Servicing: [piped water and sewer, or private wells, septic fields or lagoon]',
-    'Flood risk and nuisances: [designated flood area; drainage; lagoons, rail, heavy industry]',
-    'Life cycle: [growth, stability or decline, with the evidence]',
+    'Governmental: [servicing type (piped water and sewer, or private wells, septic fields or lagoon) and capacity]',
+    'Environmental: [main hazard (flood, overland runoff) and the protection in place]',
+    'Land use and life cycle: [where new development is occurring; growth, stability or decline]',
   ];
   blocks.splice(0, blocks.length, ...assembleBlocks(blocks, core, { assumptions, sources, gaps }));
   return { blocks, flags: communityFlags(c), tier: svc.tier.key, tables: [serviceTable(c, svc), commuteTable(muni, commute, commuteYear)].filter(Boolean) };
