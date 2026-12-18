@@ -59,7 +59,7 @@
          button keeps its tab-btn-* id and data-tab, so setupTabs in main.js
          and every #hash link work as before. The trigger shows the open tab. -->
     <nav id="nav-housing" class="cmhc-menubar" aria-label="Housing &amp; Economic Data views">
-      <div class="cmhc-menu">
+      <div class="cmhc-menu" data-hue="multifamily">
         <button type="button" class="cmhc-menu-trigger" aria-expanded="false" aria-controls="menu-rental">
           <span class="cmhc-menu-label">Rental</span><span class="cmhc-menu-current"></span>
         </button>
@@ -71,7 +71,7 @@
           <button type="button" id="tab-btn-rtb" class="cmhc-menu-item" data-tab="rtb">RTB (MB)</button>
         </div>
       </div>
-      <div class="cmhc-menu">
+      <div class="cmhc-menu" data-hue="housing">
         <button type="button" class="cmhc-menu-trigger" aria-expanded="false" aria-controls="menu-housing">
           <span class="cmhc-menu-label">Housing</span><span class="cmhc-menu-current"></span>
         </button>
@@ -82,12 +82,12 @@
         </div>
       </div>
       <!-- Economy & People tabs sit on the bar itself (no menu). -->
-      <button type="button" id="tab-btn-census" class="cmhc-tab" data-tab="census">Community Census Profile</button>
-      <button type="button" id="tab-btn-snapshot" class="cmhc-tab" data-tab="snapshot">Current Economic Snapshot</button>
-      <button type="button" id="tab-btn-indicators" class="cmhc-tab" data-tab="indicators">Market Indicators</button>
-      <button type="button" id="tab-btn-construction" class="cmhc-tab" data-tab="construction">Construction Cost</button>
-      <button type="button" id="tab-btn-leasing" class="cmhc-tab" data-tab="leasing">Commercial Leasing</button>
-      <button type="button" id="tab-btn-agriculture" class="cmhc-tab" data-tab="agriculture">Agriculture</button>
+      <button type="button" id="tab-btn-census" class="cmhc-tab" data-hue="people" data-tab="census">Community Census Profile</button>
+      <button type="button" id="tab-btn-snapshot" class="cmhc-tab" data-hue="rates" data-tab="snapshot">Current Economic Snapshot</button>
+      <button type="button" id="tab-btn-indicators" class="cmhc-tab" data-hue="rates" data-tab="indicators">Market Indicators</button>
+      <button type="button" id="tab-btn-construction" class="cmhc-tab" data-hue="commercial" data-tab="construction">Construction Cost</button>
+      <button type="button" id="tab-btn-leasing" class="cmhc-tab" data-hue="commercial" data-tab="leasing">Commercial Leasing</button>
+      <button type="button" id="tab-btn-agriculture" class="cmhc-tab" data-hue="land" data-tab="agriculture">Agriculture</button>
       <!-- MB Economic Update — hidden again 2026-08 (previously hidden 2026-06,
            revived 2026-07). PARKED, NOT REMOVED: the tab panel below,
            economic-update.js, and the r/15 + r/16 pipeline are all intact and
@@ -95,7 +95,7 @@
            stays current while it is out of the nav. It remains reachable at
            #economic for anyone with the link. Delete `hidden` to bring it back.
            Flagged for future build-out — see README "Parked features". -->
-      <button type="button" id="tab-btn-economic" class="cmhc-tab" data-tab="economic" hidden>MB Economic Update</button>
+      <button type="button" id="tab-btn-economic" class="cmhc-tab" data-hue="rates" data-tab="economic" hidden>MB Economic Update</button>
     </nav>
     <!-- Local Data group: tabs that read the viewer's own files. Shown in
          place of the housing bar while one of its tabs is active. -->
