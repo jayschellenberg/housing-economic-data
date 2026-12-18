@@ -93,6 +93,8 @@
   overflow: hidden;
 }
 .cmhc-menubar-spacer[hidden] { display: none; }
+/* Local Data's Folders tab sits at the far right of its bar. */
+.cmhc-tab-folders { margin-left: auto; }
 
 .cmhc-menu { position: relative; }
 

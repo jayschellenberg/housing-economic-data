@@ -1,12 +1,15 @@
 /*
- * market-data-bar.js — the "Data folders" section under the Local Data tab
- * bar: one box per permission tier (External, Internal, Limited), each linked
+ * market-data-bar.js — the "Data folders" section on Local Data's Folders tab
+ * (far right of the tab bar): one box per permission tier (External, Internal, Limited), each linked
  * once, or the whole AppMarketData folder linked at a stroke. The links (and
  * one "Allow" on later visits) fill every Local Data tab the viewer has
  * access to; see market-data.js for the rules.
  *
+ * The other Local Data tabs show only a one-line notice (#md-notice), and only
+ * while Chrome needs an Allow click (or blocked a folder).
+ *
  * Chrome / Edge only: without the File System Access API a browser cannot keep
- * a folder between visits, so the strip removes itself there and each tab's own
+ * a folder between visits, so the Folders tab says so and each tab's own
  * folder input carries on as before.
  */
 
@@ -38,7 +41,11 @@ const stale = new Set();   // source ids whose folder holds a newer file
 export function initMarketDataBar() {
   const $bar = document.getElementById('market-data-bar');
   if (!$bar) return;
-  if (!fsAccessSupported() || !storeAvailable()) { $bar.remove(); return; }
+  if (!fsAccessSupported() || !storeAvailable()) {
+    $bar.textContent = 'This browser cannot keep linked folders between visits. Use Chrome or Edge to link '
+      + 'the AppMarketData folders once; meanwhile each Local Data tab can still read a folder you choose on it.';
+    return;
+  }
   ui = {
     $bar,
     $status: document.getElementById('md-status'),
@@ -48,7 +55,13 @@ export function initMarketDataBar() {
     $forget: document.getElementById('md-forget'),
     $list: document.getElementById('md-list'),
     $slots: document.getElementById('md-slots'),
+    $notice: document.getElementById('md-notice'),
+    $noticeText: document.getElementById('md-notice-text'),
+    $noticeAllow: document.getElementById('md-notice-allow'),
   };
+  ui.$noticeAllow?.addEventListener('click', () => run(() => syncSources({ request: true })));
+  document.getElementById('md-notice-open')?.addEventListener('click',
+    () => document.getElementById('tab-btn-folders')?.click());
   ui.$connect.addEventListener('click', () => link());
   ui.$allow.addEventListener('click', () => run(() => syncSources({ request: true })));
   ui.$forget.addEventListener('click', async () => {
@@ -68,7 +81,7 @@ export function initMarketDataBar() {
   // replaceState, so there is no hashchange to listen for).
   const $nav = document.getElementById('nav-local');
   if ($nav) {
-    new MutationObserver(() => { const t = activeLocalTab(); if (t) watchTab(t); })
+    new MutationObserver(() => { const t = activeLocalTab(); if (t) watchTab(t); paintNotice(); })
       .observe($nav, { subtree: true, attributeFilter: ['aria-current'] });
   }
   window.addEventListener('focus', () => { if (!busy) refresh().catch(() => {}); });
@@ -158,6 +171,20 @@ async function refresh() {
 }
 
 let lastResult = null;
+
+/** The one-line notice on the other Local Data tabs: only when a click is needed. */
+function paintNotice() {
+  if (!ui?.$notice) return;
+  const perm = lastResult?.permission;
+  const need = (perm === 'prompt' || perm === 'denied') && activeLocalTab() !== 'folders';
+  ui.$notice.hidden = !need;
+  if (!need) return;
+  ui.$noticeAllow.hidden = perm !== 'prompt';
+  ui.$noticeText.textContent = perm === 'prompt'
+    ? 'Your linked data folders are remembered. Chrome needs one click to open them for this visit.'
+    : 'Chrome blocked access to a linked data folder. Unlink it and link it again on the Folders tab.';
+}
+
 function markFresh(id) {
   stale.delete(id);
   if (!lastResult) { paintFlags(); return; }
@@ -267,6 +294,7 @@ async function render(result) {
 
   renderSlots(slots, sources, permission);
   renderList(sources);
+  paintNotice();
 
   if (permission === 'none') {
     setStatus('Link each folder once and every Local Data tab loads from it.');
