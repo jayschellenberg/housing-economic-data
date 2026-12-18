@@ -101,11 +101,14 @@
          place of the housing bar while one of its tabs is active. -->
     <nav id="nav-local" class="cmhc-menubar" aria-label="Local Data views" hidden>
       <!-- Stand-alone tabs sit on the bar itself; only the multifamily rent
-           sources and the commercial market reports are grouped in menus. -->
-      <button type="button" id="tab-btn-caprates" class="cmhc-tab" data-tab="caprates">Cap Rates</button>
-      <button type="button" id="tab-btn-capvsint" class="cmhc-tab" data-tab="capvsint">Cap Rates vs Interest</button>
-      <button type="button" id="tab-btn-discount" class="cmhc-tab" data-tab="discount">Market Discount Rates</button>
-      <div class="cmhc-menu">
+           sources and the commercial market reports are grouped in menus.
+           data-hue tints each group (tailwind.css, "Local Data tab tints").
+           Folders (linking the AppMarketData folders) comes first. -->
+      <button type="button" id="tab-btn-folders" class="cmhc-tab" data-hue="folders" data-tab="folders">Folders</button>
+      <button type="button" id="tab-btn-caprates" class="cmhc-tab" data-hue="rates" data-tab="caprates">Cap Rates</button>
+      <button type="button" id="tab-btn-capvsint" class="cmhc-tab" data-hue="rates" data-tab="capvsint">Cap Rates vs Interest</button>
+      <button type="button" id="tab-btn-discount" class="cmhc-tab" data-hue="rates" data-tab="discount">Market Discount Rates</button>
+      <div class="cmhc-menu" data-hue="multifamily">
         <button type="button" class="cmhc-menu-trigger" aria-expanded="false" aria-controls="menu-multifamily">
           <span class="cmhc-menu-label">Multifamily</span><span class="cmhc-menu-current"></span>
         </button>
@@ -117,7 +120,7 @@
           <button type="button" id="tab-btn-rental" class="cmhc-menu-item" data-tab="rental">Rental Dashboard</button>
         </div>
       </div>
-      <div class="cmhc-menu">
+      <div class="cmhc-menu" data-hue="commercial">
         <button type="button" class="cmhc-menu-trigger" aria-expanded="false" aria-controls="menu-commercial">
           <span class="cmhc-menu-label">Commercial</span><span class="cmhc-menu-current"></span>
         </button>
@@ -128,16 +131,14 @@
           <button type="button" id="tab-btn-newmark" class="cmhc-menu-item" data-tab="newmark">Newmark (Canada)</button>
         </div>
       </div>
-      <button type="button" id="tab-btn-commercial" class="cmhc-tab" data-tab="commercial">Commercial Dashboard</button>
-      <button type="button" id="tab-btn-fcc" class="cmhc-tab" data-tab="fcc">FCC Farmland</button>
-      <button type="button" id="tab-btn-parade" class="cmhc-tab" data-tab="parade">Parade of Homes</button>
-      <button type="button" id="tab-btn-zoning" class="cmhc-tab" data-tab="zoning">Zoning (Expt)</button>
-      <button type="button" id="tab-btn-neighbourhood" class="cmhc-tab" data-tab="neighbourhood">Neighbourhood (Expt)</button>
-      <!-- Linking the AppMarketData folders: its own tab, pinned to the right. -->
-      <button type="button" id="tab-btn-folders" class="cmhc-tab cmhc-tab-folders" data-tab="folders">Folders</button>
+      <button type="button" id="tab-btn-commercial" class="cmhc-tab" data-hue="commercial" data-tab="commercial">Commercial Dashboard</button>
+      <button type="button" id="tab-btn-fcc" class="cmhc-tab" data-hue="land" data-tab="fcc">FCC Farmland</button>
+      <button type="button" id="tab-btn-parade" class="cmhc-tab" data-hue="land" data-tab="parade">Parade of Homes</button>
+      <button type="button" id="tab-btn-zoning" class="cmhc-tab" data-hue="expt" data-tab="zoning">Zoning (Expt)</button>
+      <button type="button" id="tab-btn-neighbourhood" class="cmhc-tab" data-hue="expt" data-tab="neighbourhood">Neighbourhood (Expt)</button>
     </nav>
     <!-- Data folders: link the AppMarketData tier folders once for every Local
-         Data tab (market-data-bar.js). Lives on the Folders tab (far right of
+         Data tab (market-data-bar.js). Lives on the Folders tab (first tab of
          the Local Data bar) so it takes no room on the other tabs; they show
          the one-line notice below only when Chrome needs an Allow click. -->
     <div data-show-group="local" hidden>
@@ -2676,7 +2677,7 @@
 
       <main class="p-4 space-y-4 overflow-x-hidden">
         <div id="cr-empty" class="text-sm text-neutral-700 max-w-2xl bg-neutral-50 border border-neutral-200 rounded px-4 py-3 space-y-1">
-          <p class="font-semibold text-neutral-900">Next step: link the <em>External</em> folder on the <em>Folders</em> tab (far right of the Local Data bar) (or choose a folder for this tab in the panel on the left).</p>
+          <p class="font-semibold text-neutral-900">Next step: link the <em>External</em> folder on the <em>Folders</em> tab, the first Local Data tab (or choose a folder for this tab in the panel on the left).</p>
           <p>No cap-rate data is loaded. This site publishes none of it: choose the firm's shared <code>AppMarketData</code>
           folder or its <code>CapRates</code> subfolder (published by <code>ingest\run.bat</code> in the Cap-Rates project). The charts render from that folder in this browser only.</p>
         </div>

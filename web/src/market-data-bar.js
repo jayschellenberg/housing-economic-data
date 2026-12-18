@@ -1,6 +1,6 @@
 /*
  * market-data-bar.js — the "Data folders" section on Local Data's Folders tab
- * (far right of the tab bar): one box per permission tier (External, Internal, Limited), each linked
+ * (first tab of the Local Data bar): one box per permission tier (External, Internal, Limited), each linked
  * once, or the whole AppMarketData folder linked at a stroke. The links (and
  * one "Allow" on later visits) fill every Local Data tab the viewer has
  * access to; see market-data.js for the rules.
