@@ -201,13 +201,14 @@ function setupTabs(initial, onActivate) {
     neighbourhood: { btn: document.getElementById('tab-btn-neighbourhood'), panel: document.getElementById('tab-panel-neighbourhood') },
     rental:     { btn: document.getElementById('tab-btn-rental'),     panel: document.getElementById('tab-panel-rental') },
     commercial: { btn: document.getElementById('tab-btn-commercial'), panel: document.getElementById('tab-panel-commercial') },
+    folders:    { btn: document.getElementById('tab-btn-folders'),    panel: document.getElementById('tab-panel-folders') },
   };
 
   // Which top-level group each tab belongs to. The header shows one group
   // link as active and one menu bar (#nav-housing / #nav-local) at a time;
   // everything not listed here is Housing & Economic Data. Within a bar the
   // tabs sit in category menus (index.html, nav-menus.js).
-  const TAB_GROUP = { johnson: 'local', yardi: 'local', rentalsca: 'local', rentcompare: 'local', aptcomps: 'local', fcc: 'local', parade: 'local', brokerage: 'local', newmark: 'local', caprates: 'local', capvsint: 'local', discount: 'local', altus: 'local', zoning: 'local', neighbourhood: 'local', rental: 'local', commercial: 'local' };
+  const TAB_GROUP = { johnson: 'local', yardi: 'local', rentalsca: 'local', rentcompare: 'local', aptcomps: 'local', fcc: 'local', parade: 'local', brokerage: 'local', newmark: 'local', caprates: 'local', capvsint: 'local', discount: 'local', altus: 'local', zoning: 'local', neighbourhood: 'local', rental: 'local', commercial: 'local', folders: 'local' };
   const groupOf = (name) => TAB_GROUP[name] || 'housing';
 
   function showGroup(group) {
@@ -369,7 +370,7 @@ async function bootstrap() {
   const rawHash = hashTab in SUBAPP_TABS && SUBVIEW_RE.test(hashView || '') ? hashTab : fullHash;
   if (rawHash === hashTab && hashView) subappView[hashTab] = hashView;
   let initialTab = 'charts';
-  if (['charts', 'tables', 'compare', 'starts', 'secondary', 'housing', 'census', 'affordability', 'rtb', 'johnson', 'yardi', 'rentalsca', 'rentcompare', 'aptcomps', 'fcc', 'brokerage', 'newmark', 'caprates', 'capvsint', 'discount', 'altus', 'parade', 'zoning', 'neighbourhood', 'rental', 'commercial', 'snapshot', 'indicators', 'construction', 'leasing', 'agriculture', 'economic'].includes(rawHash)) {
+  if (['charts', 'tables', 'compare', 'starts', 'secondary', 'housing', 'census', 'affordability', 'rtb', 'johnson', 'yardi', 'rentalsca', 'rentcompare', 'aptcomps', 'fcc', 'brokerage', 'newmark', 'caprates', 'capvsint', 'discount', 'altus', 'parade', 'zoning', 'neighbourhood', 'rental', 'commercial', 'folders', 'snapshot', 'indicators', 'construction', 'leasing', 'agriculture', 'economic'].includes(rawHash)) {
     initialTab = rawHash;
   } else if (rawHash.startsWith('mi-section-')) {
     initialTab = 'indicators';

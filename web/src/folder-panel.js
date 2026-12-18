@@ -120,12 +120,12 @@ export function createFolderPanel(o) {
     el.error.hidden = !msg;
   };
   const noDataText = () => (link.link
-    ? `No ${o.what} is held yet. ${link.tier} is linked under Data folders at the top of Local Data: `
+    ? `No ${o.what} is held yet. ${link.tier} is linked on the Folders tab (far right of Local Data): `
       + 'use the linked folder, or allow access there.'
-    : `No ${o.what} is published with this site. Link the firm's AppMarketData folders once under Data folders `
-      + `at the top of Local Data, or choose the ${o.folder} folder for this tab alone. `
+    : `No ${o.what} is published with this site. Link the firm's AppMarketData folders once on the Folders tab `
+      + `(far right of Local Data), or choose the ${o.folder} folder for this tab alone. `
       + 'The data stays in this browser — it is not uploaded.');
-  const linkedText = () => `Linked through ${link.tier} (Data folders, top of Local Data).`;
+  const linkedText = () => `Linked through ${link.tier} (Folders tab, far right of Local Data).`;
 
   // Extra buttons, beside Reload / Disconnect: pick a folder for this tab
   // alone while it is linked, or go back to the linked folder.

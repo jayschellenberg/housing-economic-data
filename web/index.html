@@ -133,12 +133,22 @@
       <button type="button" id="tab-btn-parade" class="cmhc-tab" data-tab="parade">Parade of Homes</button>
       <button type="button" id="tab-btn-zoning" class="cmhc-tab" data-tab="zoning">Zoning (Expt)</button>
       <button type="button" id="tab-btn-neighbourhood" class="cmhc-tab" data-tab="neighbourhood">Neighbourhood (Expt)</button>
+      <!-- Linking the AppMarketData folders: its own tab, pinned to the right. -->
+      <button type="button" id="tab-btn-folders" class="cmhc-tab cmhc-tab-folders" data-tab="folders">Folders</button>
     </nav>
     <!-- Data folders: link the AppMarketData tier folders once for every Local
-         Data tab (market-data-bar.js). Shown with the Local Data bar
-         (data-show-group); removed in browsers that cannot keep a folder
-         between visits. -->
-    <section id="market-data-bar" data-show-group="local" aria-labelledby="md-title" class="bg-white border-b border-neutral-200 px-4 py-3 text-sm" hidden>
+         Data tab (market-data-bar.js). Lives on the Folders tab (far right of
+         the Local Data bar) so it takes no room on the other tabs; they show
+         the one-line notice below only when Chrome needs an Allow click. -->
+    <div data-show-group="local" hidden>
+      <div id="md-notice" class="bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-sm text-amber-900 flex flex-wrap items-center gap-x-3 gap-y-1" hidden>
+        <span id="md-notice-text"></span>
+        <button id="md-notice-allow" type="button" class="text-sm bg-accent-500 hover:bg-accent-600 text-white rounded px-3 py-0.5">Allow access</button>
+        <button id="md-notice-open" type="button" class="text-xs underline">Open Folders</button>
+      </div>
+    </div>
+    <div id="tab-panel-folders" class="min-h-[calc(100vh-110px)] bg-white" role="tabpanel" aria-labelledby="tab-btn-folders" hidden>
+    <section id="market-data-bar" aria-labelledby="md-title" class="max-w-6xl px-4 py-4 text-sm">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 id="md-title" class="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Data folders</h2>
         <span id="md-status" class="text-neutral-700"></span>
@@ -160,6 +170,7 @@
       </div>
       <p id="md-error" class="text-xs text-red-700 mt-1" hidden></p>
     </section>
+    </div>
 
     <div id="tab-panel-charts" class="grid md:grid-cols-[320px_1fr] min-h-[calc(100vh-110px)]" role="tabpanel" aria-labelledby="tab-btn-charts">
       <aside class="bg-white border-r border-neutral-200 p-4 space-y-4 overflow-y-auto" aria-label="Filters">
@@ -2665,7 +2676,7 @@
 
       <main class="p-4 space-y-4 overflow-x-hidden">
         <div id="cr-empty" class="text-sm text-neutral-700 max-w-2xl bg-neutral-50 border border-neutral-200 rounded px-4 py-3 space-y-1">
-          <p class="font-semibold text-neutral-900">Next step: link the <em>External</em> folder under Data folders at the top of Local Data (or choose a folder for this tab in the panel on the left).</p>
+          <p class="font-semibold text-neutral-900">Next step: link the <em>External</em> folder on the <em>Folders</em> tab (far right of the Local Data bar) (or choose a folder for this tab in the panel on the left).</p>
           <p>No cap-rate data is loaded. This site publishes none of it: choose the firm's shared <code>AppMarketData</code>
           folder or its <code>CapRates</code> subfolder (published by <code>ingest\run.bat</code> in the Cap-Rates project). The charts render from that folder in this browser only.</p>
         </div>
