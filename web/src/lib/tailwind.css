@@ -93,8 +93,22 @@
   overflow: hidden;
 }
 .cmhc-menubar-spacer[hidden] { display: none; }
-/* Local Data's Folders tab sits at the far right of its bar. */
-.cmhc-tab-folders { margin-left: auto; }
+/* Local Data tab tints: a pale background per group of tabs (data-hue in
+   index.html). The open tab, a hovered tab and an open menu keep the plain
+   white look, so the active tab still stands out. */
+[data-hue="folders"]     { --tab-tint: #e2e8f0; } /* slate */
+[data-hue="rates"]       { --tab-tint: #dbeafe; } /* blue */
+[data-hue="multifamily"] { --tab-tint: #dcfce7; } /* green */
+[data-hue="commercial"]  { --tab-tint: #fef3c7; } /* amber */
+[data-hue="land"]        { --tab-tint: #f5e6d3; } /* brown */
+[data-hue="expt"]        { --tab-tint: #ede9fe; } /* purple */
+.cmhc-tab[data-hue]:not(.cmhc-tab-active):not(:hover),
+.cmhc-menu[data-hue]:not(.cmhc-menu-active) > .cmhc-menu-trigger:not(:hover):not([aria-expanded="true"]) {
+  background: var(--tab-tint);
+  color: var(--color-neutral-700);
+}
+.cmhc-tab[data-hue],
+.cmhc-menu[data-hue] > .cmhc-menu-trigger { border-radius: 4px 4px 0 0; }
 
 .cmhc-menu { position: relative; }
 
