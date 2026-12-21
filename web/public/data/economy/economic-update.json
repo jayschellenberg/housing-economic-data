@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generated": "2026-12-14T21:45:06Z",
-  "dataAsOf": "2026-12-14",
+  "generated": "2026-12-21T12:28:31Z",
+  "dataAsOf": "2026-12-21",
   "intro": {
     "censusYear": 2021,
     "provincePopulation": 1342153,
@@ -37,15 +37,15 @@
       }
     ],
     "source": "Statistics Canada, 2021 Census of Population",
-    "currentPopEstimate": 1517379,
-    "currentPopAsOf": "Q3 2026"
+    "currentPopEstimate": 1519968,
+    "currentPopAsOf": "Q4 2026"
   },
   "indicators": {
     "retail_trade": {
-      "value": 2483055000,
-      "changePct": -1.6,
+      "value": 2481345000,
+      "changePct": -0.1,
       "direction": "down",
-      "period": "September 2026",
+      "period": "October 2026",
       "comparison": "month-to-month, seasonally adjusted",
       "source": "Statistics Canada",
       "stale": false
@@ -60,10 +60,10 @@
       "stale": false
     },
     "wholesale_trade": {
-      "value": 4164663000,
-      "changePct": -3,
+      "value": 3879245000,
+      "changePct": -6,
       "direction": "down",
-      "period": "September 2026",
+      "period": "October 2026",
       "comparison": "month-to-month, seasonally adjusted",
       "source": "Statistics Canada",
       "stale": false
@@ -137,10 +137,10 @@
   },
   "housing": {
     "starts": {
-      "value": 6816,
-      "ytdChangePct": 18.7,
+      "value": 7584,
+      "ytdChangePct": 10.6,
       "direction": "up",
-      "period": "year-to-date to October 2026",
+      "period": "year-to-date to November 2026",
       "comparison": "year-to-date change",
       "source": "CMHC / Statistics Canada",
       "stale": false
