@@ -434,6 +434,7 @@ export async function initAgriculture() {
           chartId,
           title: spec.title(prov),
           sourceLabel: refs.short || 'Statistics Canada',
+          filePrefix: refs.filePrefix,
           sources: refs.items,
           description: spec.desc || cfg.description,
           // Every ag chart carries a data table (the hover tooltip comes with

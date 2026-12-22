@@ -66,6 +66,27 @@ const OTHER_SOURCES = {
   },
 };
 
+// Publisher tag that opens a chart's PNG filename ("statcan_crspi_<date>.png").
+const FILE_TAGS = {
+  statscan: 'statcan',
+  boc: 'boc',
+  osb: 'osb',
+  cmhc: 'cmhc',
+  cmhc_arrears: 'cmhc',
+  cba_arrears: 'cba',
+};
+
+/**
+ * Filename prefix for the publishers behind a chart: "statcan", or
+ * "statcan-cmhc" when it draws on both. '' when any of them has no tag — a
+ * missing prefix is better than one that credits the wrong publisher.
+ * @param {string[]} providers
+ */
+export function sourceFilePrefix(providers) {
+  const tags = providers.map(p => FILE_TAGS[p]);
+  return tags.every(Boolean) ? [...new Set(tags)].join('-') : '';
+}
+
 // Longest source text the subtitle carries before dropping to publisher names.
 // The subtitle already holds the geographies, frequency and year range.
 const SHORT_MAX = 85;
@@ -83,7 +104,7 @@ const joinAnd = (xs) => xs.length <= 1 ? (xs[0] || '')
  * @param {string} chartId
  * @param {Set<string>} [ids] — only these charted series (the ones on screen);
  *   omitted = every series on the chart
- * @returns {{ short: string, items: Array<{ citation: string, url?: string, detail?: string }> }}
+ * @returns {{ short: string, items: Array<{ citation: string, url?: string, detail?: string }>, filePrefix: string }}
  */
 export function chartSources(catalog, chartId, ids) {
   const all = catalog.series || [];
@@ -198,5 +219,6 @@ export function seriesSources(series, all = series) {
     if (i < 0) break;
     text[i] = parts[i].short;
   }
-  return { short: joined(), items, derived };
+  const filePrefix = sourceFilePrefix(bases.map(({ s }) => s.provider));
+  return { short: joined(), items, derived, filePrefix };
 }
