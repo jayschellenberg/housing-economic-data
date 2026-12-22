@@ -62,6 +62,19 @@ describe('folder-panel, linked through Data folders', () => {
     expect($('t-folder-status').textContent).toContain('Linked through AppMarketData-External');
   });
 
+  it('redraws safely when a link changes before the manifest is held', async () => {
+    linkStub.state = { linked: true, tier: 'AppMarketData-Internal' };
+    const st = fakeStore();
+    st.api.getManifest = async () => null;
+    const panel = createFolderPanel({
+      prefix: 't', store: st.api, what: 'test data', folder: 'CREAHPI',
+      headline: () => 'held', facts: () => [], note: (m) => (m.stale ? 'old' : ''), reload: async () => true,
+    });
+    await panel.refresh();
+    expect($('t-folder-status').textContent).toContain('Linked through AppMarketData-Internal');
+    expect($('t-folder-error').hidden).toBe(true);
+  });
+
   it('offers the linked folder back to a tab on a folder of its own', async () => {
     const link = { name: 'CapRates' };
     linkStub.state = { linked: false, link, tier: 'AppMarketData-External' };

@@ -17,7 +17,7 @@
 import * as Plot from '@observablehq/plot';
 import { buildIndicatorCard } from './indicator-chart.js';
 import { indicatorFmt } from './format.js';
-import { PALETTE } from './plot-theme.js';
+import { PALETTE, distinctPlaces } from './plot-theme.js';
 import { escapeHtml } from './escape.js';
 import { getPref, setPref } from './prefs.js';
 import { resetPrefs, wireResetButton } from './reset-defaults.js';
@@ -27,6 +27,7 @@ import { wireTableCard } from './table-card-export.js';
 import * as store from './crea-store.js';
 import {
   HPI_TYPES, winnipegSeries, autoLabels, changeRows, labelBelow, monthLabel, addMonths,
+  resolveEnd, placeLabels,
 } from './mls-hpi-data.js';
 
 const PREF_KEY = 'mlshpi.v1';
@@ -54,7 +55,7 @@ export async function initMlsHpi() {
   if (!$('chart')) return;
   const saved = getPref(PREF_KEY);
   ui = {
-    $, series: null, card: null, view: null,
+    $, series: null, cards: {}, view: null,
     prefs: saved && typeof saved === 'object' ? saved : {},
   };
   if (!store.storeAvailable()) {
@@ -99,6 +100,8 @@ function wireControls() {
   });
   const onRange = () => {
     const [from, to] = [$('from').value, $('to').value].sort();
+    // One month is no range: put the pickers back as they were.
+    if (from === to) { render(); return; }
     savePrefs({ span: 'custom', from, to });
   };
   $('from').addEventListener('change', onRange);
@@ -151,7 +154,7 @@ function resolveView() {
     if (from < first) from = first;
   }
   const months = series.months.filter((m) => m >= from && m <= to);
-  const end = months.includes(prefs.end) ? prefs.end : to;
+  const end = resolveEnd(months, prefs.end, to);
   // Labels follow the first ticked type until the viewer chooses their own.
   const chosen = Array.isArray(prefs.labels)
     ? prefs.labels
@@ -199,21 +202,29 @@ function render() {
 const sourceText = () => 'CREA MLS® HPI, Winnipeg Regional Real Estate Board '
   + `(data to ${monthLabel(ui.series.months[ui.series.months.length - 1])})`;
 
+const adjustedText = () => {
+  const a = ui.series.adjusted;
+  return a == null ? 'Seasonal adjustment not stated' : a ? 'Seasonally adjusted' : 'Not seasonally adjusted';
+};
+
 const toDate = (m) => new Date(`${m}-01T00:00:00Z`);
 
 function drawChart() {
   const { $, series, view: v } = ui;
   const { units, label } = MEASURES[v.measure];
-  if (!ui.card || ui.card.measure !== v.measure) {
+  // One card per measure, kept: each listens for the company name as long as the page is open.
+  let card = ui.cards[v.measure];
+  if (card) {
+    if (!card.card.isConnected) $('chart').replaceChildren(card.card);
+  } else {
     $('chart').replaceChildren();
-    ui.card = buildIndicatorCard($('chart'), {
+    card = ui.cards[v.measure] = buildIndicatorCard($('chart'), {
       chartId: `winnipeg_mls_hpi_${v.measure}`,
       title: `Winnipeg MLS® HPI ${label}`.replace('HPI Home Price Index', 'Home Price Index'),
       sourceLabel: sourceText(), sourceInCaption: true, captionPt: 9, filePrefix: 'crea',
-      table: true, toggleLegend: false, axisFormat: { index: (x) => String(Math.round(x)) },
+      table: true, toggleLegend: false, axisFormat: { index: (x, _i, ticks) => Number(x).toFixed(distinctPlaces(ticks, 0)) },
     });
-    ui.card.measure = v.measure;
-    ui.card.card.querySelector('[data-role="plot"]').addEventListener('click', onPlotClick);
+    card.card.querySelector('[data-role="plot"]').addEventListener('click', onPlotClick);
   }
   const meta = v.types.map((t) => {
     const map = series[v.measure][t.key];
@@ -223,51 +234,75 @@ function drawChart() {
   const records = v.types.flatMap((t) => [...series[v.measure][t.key]]
     .filter(([m]) => m >= v.from && m <= v.to)
     .map(([m, value]) => ({ id: t.key, date: `${m}-01`, value })));
-  ui.card.render(records, meta, {
+  card.render(records, meta, {
     seriesColours: COLOUR,
-    singleSeriesInSubtitle: true, rangeSubtitle: 'month', subtitle: 'Not seasonally adjusted',
+    singleSeriesInSubtitle: true, rangeSubtitle: 'month', subtitle: adjustedText(),
     sources: { label: sourceText() },
-    insetTop: 36, insetBottom: 34,   // room for the two-line labels
+    // Room for the labels: two lines, or more with several types (up to a point).
+    insetTop: 36 + 14 * Math.min(v.types.length - 1, 4), insetBottom: 34,
     extraMarks: labelMarks,
   });
 }
 
 /**
- * Dot, month and value at each labelled month. With several lines every label
- * sits over its point and only the top line's carries the month, so close
- * lines do not print over each other.
+ * A dot on every line at each labelled month, and one label per month: the
+ * month, then each line's value, highest first and in the line's colour.
+ * placeLabels keeps the labels off each other.
  */
 function labelMarks() {
   const { series, view: v } = ui;
   const fmt = indicatorFmt(MEASURES[v.measure].units);
   const span = v.months.length - 1;
   const several = v.types.length > 1;
-  const top = (m) => Math.max(...v.types.map((t) => series[v.measure][t.key].get(m) ?? -Infinity));
-  const pts = v.types.flatMap((t) => {
-    const map = series[v.measure][t.key];
-    return v.labels.filter((m) => map.has(m)).map((m) => {
-      const at = v.months.indexOf(m) / span;
-      return {
-        date: toDate(m), value: map.get(m), fill: COLOUR[t.key],
-        text: (!several || map.get(m) === top(m) ? `${monthLabel(m)}\n` : '') + fmt(map.get(m)),
-        below: !several && labelBelow(map, m),
-        // Keep the text inside the frame at either edge.
-        anchor: at > 0.94 ? 'end' : at < 0.06 ? 'start' : 'middle',
-      };
-    });
+  const groups = v.labels.map((m) => {
+    const pts = v.types
+      .filter((t) => series[v.measure][t.key].has(m))
+      .map((t) => ({ date: toDate(m), value: series[v.measure][t.key].get(m), fill: COLOUR[t.key] }))
+      .sort((a, b) => b.value - a.value);
+    const at = v.months.indexOf(m) / span;
+    return {
+      pts,
+      lines: [{ text: monthLabel(m) }, ...pts.map((p) => ({ text: fmt(p.value), fill: several ? p.fill : null }))],
+      below: !several && pts.length > 0 && labelBelow(series[v.measure][v.types[0].key], m),
+      // Keep the text inside the frame at either edge.
+      anchor: at > 0.94 ? 'end' : at < 0.06 ? 'start' : 'middle',
+    };
+  }).filter((g) => g.pts.length);
+  return [
+    Plot.dot(groups.flatMap((g) => g.pts), { x: 'date', y: 'value', fill: 'fill', r: 4, stroke: '#18181b', strokeWidth: 1.2 }),
+    (_index, scales, _values, dims) => labelText(groups, scales, dims),
+  ];
+}
+
+const LABEL_LINE = 14;   // px per line of 12px text
+
+function labelText(groups, scales, dims) {
+  const el = (name, attrs, text) => {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', name);
+    for (const [k, val] of Object.entries(attrs)) n.setAttribute(k, val);
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const items = groups.map((g) => ({
+    x: scales.x(g.pts[0].date), y: scales.y(g.pts[0].value), low: scales.y(g.pts[g.pts.length - 1].value),
+    anchor: g.anchor, below: g.below,
+    w: Math.max(...g.lines.map((l) => l.text.length)) * 7.2, h: g.lines.length * LABEL_LINE,
+  }));
+  const spots = placeLabels(items, { top: dims.marginTop + 1, bottom: dims.height - dims.marginBottom - 1 });
+  const out = el('g', { 'font-size': 12, 'font-weight': 600 });
+  const texts = groups.map((g, i) => {
+    const { x, y, low, w, h } = items[i];
+    const { left, top } = spots[i];
+    // A label moved well away from its points gets a line back to them.
+    const [from, to] = top > low ? [low, top] : [y, top + h];
+    if (Math.abs(to - from) > 12) out.append(el('line', { x1: x, y1: from, x2: x, y2: to, stroke: '#71717a', 'stroke-width': 1 }));
+    const tx = g.anchor === 'end' ? left + w : g.anchor === 'middle' ? left + w / 2 : left;
+    const text = el('text', { 'text-anchor': g.anchor, stroke: 'white', 'stroke-width': 4, 'stroke-linejoin': 'round', 'paint-order': 'stroke' });
+    g.lines.forEach((l, k) => text.append(el('tspan', { x: tx, y: top + LABEL_LINE * (k + 1) - 3, fill: l.fill || '#18181b' }, l.text)));
+    return text;
   });
-  const marks = [Plot.dot(pts, { x: 'date', y: 'value', fill: 'fill', r: 4, stroke: '#18181b', strokeWidth: 1.2 })];
-  for (const below of [true, false]) {
-    for (const anchor of ['start', 'middle', 'end']) {
-      marks.push(Plot.text(pts.filter((p) => p.below === below && p.anchor === anchor), {
-        x: 'date', y: 'value', text: 'text', textAnchor: anchor,
-        lineAnchor: below ? 'top' : 'bottom', dy: below ? 8 : -8,
-        fill: '#18181b', stroke: 'white', strokeWidth: 4, paintOrder: 'stroke',
-        fontSize: 12, fontWeight: 600, lineHeight: 1.15,
-      }));
-    }
-  }
-  return marks;
+  out.append(...texts);
+  return out;
 }
 
 /** A click anywhere in the plot labels (or clears) the nearest month. */
@@ -290,7 +325,8 @@ function drawTables() {
   for (const t of v.types) tableCard($('tables'), t);
 }
 
-const NOTE = 'Annualized = (end ÷ start)^(12 ÷ months) − 1. Not seasonally adjusted: spans that are not whole years include seasonal movement.';
+const NOTE = 'Annualized = (end ÷ start)^(12 ÷ months) − 1. ';
+const SEASONAL_NOTE = ': spans that are not whole years include seasonal movement';
 const SHORT_NOTE = ' † Under 12 months: indicative only.';
 
 function tableCard(container, type) {
@@ -306,7 +342,7 @@ function tableCard(container, type) {
     `${pct(r.annualized)}${r.short ? '†' : ''}`,
   ]);
   const endRow = [`${endLabel} (end)`, '', fmt(map.get(v.end)), '', '', ''];
-  const note = NOTE + (rows.some((r) => r.short) ? SHORT_NOTE : '');
+  const note = `${NOTE}${adjustedText()}${series.adjusted === false ? SEASONAL_NOTE : ''}.` + (rows.some((r) => r.short) ? SHORT_NOTE : '');
   const cells = (row, tag = 'td') => row.map((c) => `<${tag}>${escapeHtml(c)}</${tag}>`).join('');
 
   const card = document.createElement('section');
@@ -317,7 +353,9 @@ function tableCard(container, type) {
     <div class="cmhc-chart-table-scroll" data-role="plot" style="min-height: 0">
       <table class="cmhc-table cmhc-table-compact"><thead><tr>${cells(head, 'th')}</tr></thead>
       <tbody>${body.length ? body.map((r) => `<tr>${cells(r)}</tr>`).join('')
-    : `<tr><td colspan="${head.length}">Label a month before ${escapeHtml(endLabel)} to see the change from it.</td></tr>`}
+    : `<tr><td colspan="${head.length}">${escapeHtml(map.has(v.end)
+      ? `Label a month before ${endLabel} to see the change from it.`
+      : `No ${type.label.toLowerCase()} figure for ${endLabel}: pick another end month.`)}</td></tr>`}
       <tr class="font-semibold cr-avg-row">${cells(endRow)}</tr></tbody>
       <tfoot><tr class="cr-footnote"><td colspan="${head.length}">${escapeHtml(note)}</td></tr></tfoot></table>
     </div>

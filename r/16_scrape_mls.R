@@ -151,6 +151,11 @@ scrape_benchmark <- function() {
   xlsx <- files[grepl("Not Seasonally Adjusted \\(M\\)\\.xlsx$", files)]
   if (!length(xlsx)) xlsx <- files[grepl("\\(M\\)\\.xlsx$", files)]
   if (!length(xlsx)) stop("monthly HPI workbook not found in zip")
+  # Read off the file name, not assumed: the fallback above can land on the
+  # seasonally adjusted workbook. NA when the name does not say.
+  adjusted <- if (grepl("not[ _-]+seasonally", basename(xlsx[1]), ignore.case = TRUE)) FALSE else
+    if (grepl("seasonally", basename(xlsx[1]), ignore.case = TRUE)) TRUE else NA
+  if (!identical(adjusted, FALSE)) message("[16] WARNING: using ", basename(xlsx[1]), ", not the unadjusted monthly workbook")
   sheets <- readxl::excel_sheets(xlsx[1])
   win <- sheets[grepl("^winnipeg$", sheets, ignore.case = TRUE)]
   if (!length(win)) stop("WINNIPEG sheet not found")
@@ -181,7 +186,7 @@ scrape_benchmark <- function() {
     suppressWarnings(as.numeric(d[[col]]))[dd_ord]
   })
   winnipeg <- list(
-    release = basename(src), seasonallyAdjusted = FALSE,
+    release = basename(src), seasonallyAdjusted = adjusted,
     dates = as.character(as.Date(d$Date)[dd_ord]),
     benchmark = type_cols("_Benchmark"), hpi = type_cols("_HPI")
   )

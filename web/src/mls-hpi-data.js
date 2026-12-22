@@ -34,13 +34,14 @@ const num = (v) => (v == null || v === '' || !Number.isFinite(Number(v)) ? null 
 /**
  * Winnipeg's series out of mls_benchmark.json:
  *   { months: ['2005-01', …], benchmark: { composite: Map(month → value), … },
- *     hpi: { … }, release, full }
+ *     hpi: { … }, release, full, adjusted }
+ * `adjusted` is whether CREA seasonally adjusted the figures (null: not known).
  * A file written before r/16 saved every type holds only the single-family
  * benchmark; that comes back with `full: false`. null when there is neither.
  */
 export function winnipegSeries(data) {
   const w = data?.winnipeg;
-  const out = { benchmark: {}, hpi: {}, months: [], release: w?.release || null, full: true };
+  const out = { benchmark: {}, hpi: {}, months: [], release: w?.release || null, full: true, adjusted: false };
   if (Array.isArray(w?.dates) && w.dates.length) {
     const months = w.dates.map((d) => String(d).slice(0, 7));
     for (const measure of ['benchmark', 'hpi']) {
@@ -53,6 +54,7 @@ export function winnipegSeries(data) {
       }
     }
     out.months = months;
+    out.adjusted = w.seasonallyAdjusted ?? null;
   } else {
     const map = new Map((data?.records || [])
       .filter((r) => r.id === 'mls.hpi.winnipeg.sf' && num(r.value) != null)
@@ -63,6 +65,9 @@ export function winnipegSeries(data) {
   }
   return out.months.length && (Object.keys(out.benchmark).length || Object.keys(out.hpi).length) ? out : null;
 }
+
+/** The saved end month if it can be one (any month after the first), else `to`. */
+export const resolveEnd = (months, saved, to) => (months.indexOf(saved) > 0 ? saved : to);
 
 /** The months to label until the viewer picks their own: the high and the low. */
 export function autoLabels(map, from, to) {
@@ -106,4 +111,38 @@ export function labelBelow(map, month, reach = 3) {
     for (const m of [addMonths(month, -k), addMonths(month, k)]) if (map.has(m)) near.push(map.get(m));
   }
   return near.length > 0 && map.get(month) < near.reduce((a, b) => a + b, 0) / near.length;
+}
+
+/**
+ * Where each label's box goes so none prints over another label or another
+ * month's points. Items are in pixels: `x`, the highest and lowest point
+ * labelled `y` and `low`, box `w`, `h`, `anchor` (start / middle / end) and
+ * the `below` side it would rather sit on. Tries that side, then the other,
+ * stepping away from the points inside [top, bottom], then the frame's edges;
+ * with no free spot it takes the least crowded. Returns { left, top } per item.
+ */
+export function placeLabels(items, { top, bottom }, { gap = 8, step = 5, dot = 4 } = {}) {
+  const placed = [];
+  const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left))
+    * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  return items.map((it) => {
+    const left = it.x - (it.anchor === 'end' ? it.w : it.anchor === 'middle' ? it.w / 2 : 0);
+    const avoid = [...placed, ...items.filter((o) => o !== it).flatMap((o) => [o.y, o.low]
+      .map((y) => ({ left: o.x - dot, right: o.x + dot, top: y - dot, bottom: y + dot })))];
+    const tops = [];
+    for (let d = 0; d <= bottom - top; d += step) {
+      const over = it.y - gap - it.h - d, under = it.low + gap + d;
+      tops.push(...(it.below ? [under, over] : [over, under]));
+    }
+    const spots = [...tops.filter((t) => t >= top && t + it.h <= bottom), top, Math.max(top, bottom - it.h)];
+    let best = null;
+    for (const t of spots) {
+      const box = { left, right: left + it.w, top: t, bottom: t + it.h };
+      const cost = avoid.reduce((sum, o) => sum + overlap(box, o), 0);
+      if (!best || cost < best.cost) best = { cost, box };
+      if (cost === 0) break;
+    }
+    placed.push(best.box);
+    return { left: best.box.left, top: best.box.top };
+  });
 }

@@ -179,7 +179,8 @@ export function createFolderPanel(o) {
     let text;
     if (!loaded) text = noDataText();
     else {
-      const note = o.note?.(manifest);
+      // The manifest arrives a moment after the data, and a link change can redraw in between.
+      const note = manifest ? o.note?.(manifest) : '';
       text = manifest?.no_handle
         ? ['Held in this browser only; choose the folder again to load an update.', note].filter(Boolean).join(' ')
         : [link.linked ? linkedText() : 'Held in this browser only.', note, checkNote].filter(Boolean).join(' ');

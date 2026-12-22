@@ -313,7 +313,7 @@ export function personsTickFormat(domain) {
   };
 }
 
-function distinctPlaces(ticks, places) {
+export function distinctPlaces(ticks, places) {
   if (!Array.isArray(ticks) || ticks.length < 2) return places;
   let p = places;
   while (p < 3 && new Set(ticks.map(t => Number(t).toFixed(p))).size < ticks.length) p++;

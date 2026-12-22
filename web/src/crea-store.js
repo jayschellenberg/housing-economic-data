@@ -14,6 +14,7 @@
  */
 
 import { createFolderStore, fsAccessSupported, storeAvailable, directoryPermission } from './local-folder-store.js';
+import { announceSources } from './market-data-channel.js';
 
 export { fsAccessSupported, storeAvailable, directoryPermission };
 
@@ -102,6 +103,8 @@ export async function importFromFileList(fileList) {
 /**
  * The benchmarks from the store, re-read first when the saved folder (already
  * open this visit) holds a newer file. null when absent or unavailable.
+ * A re-read is announced: the other tabs on this store may already be drawn,
+ * and their own check would find the file's time unchanged.
  */
 export async function loadCrea() {
   try {
@@ -109,7 +112,7 @@ export async function loadCrea() {
     const saved = await getSavedDirectory();
     if (saved && (await directoryPermission(saved)) === 'granted') {
       const upd = await checkForUpdates(saved);
-      if (upd?.changed) await importFromDirectory(saved).catch(() => null);
+      if (upd?.changed && await importFromDirectory(saved).catch(() => null)) announceSources(['crea']);
     }
     return (await getData()) || null;
   } catch { return null; }
