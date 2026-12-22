@@ -8,12 +8,13 @@
  * r/16_scrape_mls.R on Jason's PC into
  * SharedInfo\AppMarketData\AppMarketData-Internal\CREAHPI (staff and select
  * people). The Local Data strip (market-data.js) fills this store from that
- * folder; the MB Economic Update (HPI sentence, Figure 3) and Affordability
- * (purchase factor) tabs read it. Stored in IndexedDB ('hed-crea') and re-read
+ * folder; the MLS HPI, MB Economic Update (HPI sentence, Figure 3) and
+ * Affordability (purchase factor) tabs read it. Stored in IndexedDB ('hed-crea') and re-read
  * when the file's modification time changes. Nothing is uploaded.
  */
 
 import { createFolderStore, fsAccessSupported, storeAvailable, directoryPermission } from './local-folder-store.js';
+import { announceSources } from './market-data-channel.js';
 
 export { fsAccessSupported, storeAvailable, directoryPermission };
 
@@ -48,6 +49,7 @@ async function record(data, { mtime, filename, no_handle = false }) {
   const summary = {
     asOf: data.asOf || null,
     fetched: data.fetched || null,
+    release: data.winnipeg?.release || null,
     stale: Boolean(data.stale),
     filename,
     imported_at: new Date().toISOString(),
@@ -101,6 +103,8 @@ export async function importFromFileList(fileList) {
 /**
  * The benchmarks from the store, re-read first when the saved folder (already
  * open this visit) holds a newer file. null when absent or unavailable.
+ * A re-read is announced: the other tabs on this store may already be drawn,
+ * and their own check would find the file's time unchanged.
  */
 export async function loadCrea() {
   try {
@@ -108,7 +112,7 @@ export async function loadCrea() {
     const saved = await getSavedDirectory();
     if (saved && (await directoryPermission(saved)) === 'granted') {
       const upd = await checkForUpdates(saved);
-      if (upd?.changed) await importFromDirectory(saved).catch(() => null);
+      if (upd?.changed && await importFromDirectory(saved).catch(() => null)) announceSources(['crea']);
     }
     return (await getData()) || null;
   } catch { return null; }

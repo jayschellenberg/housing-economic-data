@@ -29,6 +29,7 @@ the browser forget the folder, so you would pick it once more.
   CommercialAvailability\  Commercial Dashboard
   BrokerageReports\        Brokerage Reports
   FCCFarmland\             FCC Farmland
+  CREAHPI\                 MLS HPI, Affordability
   Zoning\                  Zoning
 
 Sales sites (button: "Choose export folder...")

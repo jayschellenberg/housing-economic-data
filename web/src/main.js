@@ -32,6 +32,7 @@ import { initDiscountRates } from './discount-rates.js';
 import { initApartmentComps } from './apartment-comps.js';
 import { initAltusCosts } from './altus-costs.js';
 import { initParade } from './parade.js';
+import { initMlsHpi } from './mls-hpi.js';
 import { initBrokerage } from './brokerage.js';
 import { initNewmark } from './newmark.js';
 import { initRentCompare, refreshRentCompare } from './rent-compare.js';
@@ -196,6 +197,7 @@ function setupTabs(initial, onActivate) {
     capvsint:   { btn: document.getElementById('tab-btn-capvsint'),   panel: document.getElementById('tab-panel-capvsint') },
     discount:   { btn: document.getElementById('tab-btn-discount'),   panel: document.getElementById('tab-panel-discount') },
     altus:      { btn: document.getElementById('tab-btn-altus'),      panel: document.getElementById('tab-panel-altus') },
+    hpi:        { btn: document.getElementById('tab-btn-hpi'),        panel: document.getElementById('tab-panel-hpi') },
     parade:     { btn: document.getElementById('tab-btn-parade'),     panel: document.getElementById('tab-panel-parade') },
     zoning:     { btn: document.getElementById('tab-btn-zoning'),     panel: document.getElementById('tab-panel-zoning') },
     neighbourhood: { btn: document.getElementById('tab-btn-neighbourhood'), panel: document.getElementById('tab-panel-neighbourhood') },
@@ -208,7 +210,7 @@ function setupTabs(initial, onActivate) {
   // link as active and one menu bar (#nav-housing / #nav-local) at a time;
   // everything not listed here is Housing & Economic Data. Within a bar the
   // tabs sit in category menus (index.html, nav-menus.js).
-  const TAB_GROUP = { johnson: 'local', yardi: 'local', rentalsca: 'local', rentcompare: 'local', aptcomps: 'local', fcc: 'local', parade: 'local', brokerage: 'local', newmark: 'local', caprates: 'local', capvsint: 'local', discount: 'local', altus: 'local', zoning: 'local', neighbourhood: 'local', rental: 'local', commercial: 'local', folders: 'local' };
+  const TAB_GROUP = { johnson: 'local', yardi: 'local', rentalsca: 'local', rentcompare: 'local', aptcomps: 'local', fcc: 'local', parade: 'local', hpi: 'local', brokerage: 'local', newmark: 'local', caprates: 'local', capvsint: 'local', discount: 'local', altus: 'local', zoning: 'local', neighbourhood: 'local', rental: 'local', commercial: 'local', folders: 'local' };
   const groupOf = (name) => TAB_GROUP[name] || 'housing';
 
   function showGroup(group) {
@@ -375,7 +377,7 @@ async function bootstrap() {
   const rawHash = hashTab in SUBAPP_TABS && SUBVIEW_RE.test(hashView || '') ? hashTab : fullHash;
   if (rawHash === hashTab && hashView) subappView[hashTab] = hashView;
   let initialTab = 'charts';
-  if (['charts', 'tables', 'compare', 'starts', 'secondary', 'housing', 'census', 'affordability', 'rtb', 'johnson', 'yardi', 'rentalsca', 'rentcompare', 'aptcomps', 'fcc', 'brokerage', 'newmark', 'caprates', 'capvsint', 'discount', 'altus', 'parade', 'zoning', 'neighbourhood', 'rental', 'commercial', 'folders', 'snapshot', 'indicators', 'construction', 'leasing', 'agriculture', 'economic'].includes(rawHash)) {
+  if (['charts', 'tables', 'compare', 'starts', 'secondary', 'housing', 'census', 'affordability', 'rtb', 'johnson', 'yardi', 'rentalsca', 'rentcompare', 'aptcomps', 'fcc', 'brokerage', 'newmark', 'caprates', 'capvsint', 'discount', 'altus', 'parade', 'hpi', 'zoning', 'neighbourhood', 'rental', 'commercial', 'folders', 'snapshot', 'indicators', 'construction', 'leasing', 'agriculture', 'economic'].includes(rawHash)) {
     initialTab = rawHash;
   } else if (rawHash.startsWith('mi-section-')) {
     initialTab = 'indicators';
@@ -422,6 +424,7 @@ async function bootstrap() {
     capvsint:      once(() => initCapVsInterestTab().catch(err => console.error('[cap-vs-interest bootstrap]', err))),
     discount:      once(() => initDiscountRates().catch(err => console.error('[discount-rates bootstrap]', err))),
     altus:         once(() => initAltusCosts().catch(err => console.error('[altus-costs bootstrap]', err))),
+    hpi:           once(() => initMlsHpi().catch(err => console.error('[mls-hpi bootstrap]', err))),
     parade:        once(() => initParade().catch(err => console.error('[parade bootstrap]', err))),
     zoning:        once(() => initZoning().catch(err => console.error('[zoning bootstrap]', err))),
     neighbourhood: once(() => initNeighbourhood().catch(err => console.error('[neighbourhood bootstrap]', err))),

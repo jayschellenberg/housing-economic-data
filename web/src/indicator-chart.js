@@ -865,7 +865,9 @@ export function buildIndicatorCard(container, {
         domain: yDomain,
         nice: true,
         // Room over the highest point for its value label (opts.valueLabels).
-        insetTop: opts.valueLabels ? 22 : 10,
+        insetTop: opts.insetTop ?? (opts.valueLabels ? 22 : 10),
+        // Room under the lowest point, for a caller's own labels there.
+        ...(opts.insetBottom != null ? { insetBottom: opts.insetBottom } : {}),
       },
       color: { domain: colorDomain, range: seriesColours, legend: false, label: null },
       marks: [

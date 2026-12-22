@@ -22,7 +22,7 @@ import { getSlots } from './market-data-links.js';
 // The tab buttons each source feeds. Cap Rates vs Interest reads the Cap
 // Rates store; Rent Comparison only re-reads the Yardi / Rentals.ca stores, so
 // it is not flagged.
-const SOURCE_TABS = { caprates: ['caprates', 'capvsint'], brokerage: ['brokerage', 'newmark'] };
+const SOURCE_TABS = { crea: ['hpi'], caprates: ['caprates', 'capvsint'], brokerage: ['brokerage', 'newmark'] };
 const tabsOf = (id) => SOURCE_TABS[id] || [id];
 const DASHBOARDS = new Set(['rental', 'commercial']);
 
