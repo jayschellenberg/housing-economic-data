@@ -1,7 +1,36 @@
 import { describe, it, expect } from 'vitest';
 import catalog from '../public/data/indicators/_catalog.json';
-import { chartSources } from '../src/indicator-sources.js';
+import { chartSources, sourceFilePrefix } from '../src/indicator-sources.js';
 
+
+describe('PNG filename prefix', () => {
+  const prefix = (id) => chartSources(catalog, id).filePrefix;
+
+  it('names the publisher, not CMHC by default', () => {
+    expect(prefix('crspi')).toBe('statcan');
+    expect(prefix('policy_rates')).toBe('boc');
+    expect(prefix('insolvency_construction')).toBe('osb');
+  });
+
+  it('names every publisher behind a mixed or calculated chart', () => {
+    expect(prefix('rent_vs_wage_yoy').split('-').sort()).toEqual(['cmhc', 'statcan']);
+    expect(prefix('arrears').split('-').sort()).toEqual(['cba', 'cmhc']);
+    expect(prefix('feasibility')).toBe('statcan');
+  });
+
+  it('is left off when a publisher has no tag', () => {
+    expect(sourceFilePrefix(['statscan', 'somebody_new'])).toBe('');
+  });
+
+  it('is known for every catalog chart, and says cmhc only for CMHC data', () => {
+    for (const id of Object.keys(catalog.charts)) {
+      if (!catalog.series.some(s => s.chartId === id)) continue;
+      const { filePrefix, items } = chartSources(catalog, id);
+      expect(filePrefix, id).not.toBe('');
+      expect(filePrefix.includes('cmhc'), id).toBe(items.some(i => i.citation.startsWith('CMHC')));
+    }
+  });
+});
 
 describe('chartSources', () => {
   it('cites a single StatsCan table with its number, title, DOI and vectors', () => {

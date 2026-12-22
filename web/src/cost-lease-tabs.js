@@ -215,6 +215,7 @@ async function initCostLeaseTab(key) {
         chartId: c.chartId,
         title: c.cfg.title,
         sourceLabel: refs.short || 'Statistics Canada',
+        filePrefix: refs.filePrefix,
         sources: refs.items,
         description: c.cfg.description,
         table: true,

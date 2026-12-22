@@ -586,7 +586,6 @@ export function buildCapVsInterest(shards, rangeRef, { container = '#cvi-grid', 
 
     const card = buildIndicatorCard($cardGrid, {
       chartId: 'cap_vs_interest',
-      // Not CMHC data — export without the shared cmhc_ prefix.
       fileStem: 'cap_vs_interest',
       // Heavier than the other indicator cards, as on the reference chart.
       lineWidth: 3.6,

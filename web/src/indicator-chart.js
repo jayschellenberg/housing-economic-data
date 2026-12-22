@@ -537,10 +537,11 @@ export function buildIndicatorCard(container, {
   // the caption: the caption carries the company name (firm.js), the way the
   // reference appraisal chart signs its figures. Pass null for a card with no
   // source line to add.
-  // Download filename stem. Defaults to the `cmhc_` prefix every CMHC-sourced
-  // card uses; a card whose data isn't CMHC's passes its own (Cap vs Interest
-  // exports as cap_vs_interest_<date>.png).
-  fileStem,
+  // Download filename: `<filePrefix>_<chartId>_<date>.png`, where filePrefix
+  // tags the publisher ("statcan", "statcan-cmhc" — chartSources() works it
+  // out) and is left off when not given. `fileStem` replaces the whole stem
+  // (Cap vs Interest exports as cap_vs_interest_<date>.png).
+  fileStem, filePrefix = '',
   // Series line width in CSS px. Cap vs Interest draws heavier lines, like
   // the reference appraisal chart it reproduces.
   lineWidth = 2.4,
@@ -676,13 +677,15 @@ export function buildIndicatorCard(container, {
   /** Subtitle for a card with nothing plotted — no date range to add. */
   const subtitleWithSource = (sub) =>
     [sub || '', sourceInCaption ? '' : sourceText].filter(Boolean).join(' • ');
-  const stem = fileStem || `cmhc_${chartId}`;
-  let lastFilename = `${stem}.png`;
+  let sourcePrefix = filePrefix;
+  const stem = () => fileStem || [sourcePrefix, chartId].filter(Boolean).join('_');
+  let lastFilename = `${stem()}.png`;
 
-  // `opts.sources` ({ label, items }) re-cites the card for the series being
+  // `opts.sources` ({ label, items, filePrefix }) re-cites the card for the series being
   // drawn, so turning a geography off drops the table only it came from.
   const $sources = card.querySelector('[data-role="sources"]');
-  function setSources({ label, items }) {
+  function setSources({ label, items, filePrefix: prefix }) {
+    if (prefix !== undefined) sourcePrefix = prefix;
     sourceText = label ? `Source: ${label}` : '';
     if (sourceInCaption) applyFirm();
     if ($sources && items?.length) {
@@ -1117,7 +1120,7 @@ export function buildIndicatorCard(container, {
       if ($tableBox?.open) buildTableNow();
     }
 
-    lastFilename = `${stem}_${new Date().toISOString().slice(0,10)}.png`;
+    lastFilename = `${stem()}_${new Date().toISOString().slice(0,10)}.png`;
     $png.onclick = () => exportCard(card, lastFilename);
   }
 

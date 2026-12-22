@@ -280,7 +280,7 @@ function mountCharts(charts) {
   if (charts.employment && document.getElementById('eu-fig-employment')) {
     empCard = buildIndicatorCard(document.getElementById('eu-fig-employment'), {
       chartId: 'eu-employment', title: 'Figure 2 — Manitoba employment',
-      sourceLabel: 'Statistics Canada (LFS, seasonally adjusted)', description: null,
+      sourceLabel: 'Statistics Canada (LFS, seasonally adjusted)', filePrefix: 'statcan', description: null,
     });
     empCard.render(charts.employment.records || [], charts.employment.series || [],
       { subtitle: 'Persons employed, seasonally adjusted', yearFrom: yearsAgo(5) });
@@ -288,7 +288,7 @@ function mountCharts(charts) {
   if (charts.hpi_benchmark && document.getElementById('eu-fig-hpi')) {
     hpiCard = buildIndicatorCard(document.getElementById('eu-fig-hpi'), {
       chartId: 'eu-hpi', title: 'Figure 3 — Winnipeg single-family benchmark price',
-      sourceLabel: 'CREA MLS® Home Price Index (Winnipeg board)', description: null,
+      sourceLabel: 'CREA MLS® Home Price Index (Winnipeg board)', filePrefix: 'crea', description: null,
     });
     hpiCard.render(charts.hpi_benchmark.records || [], charts.hpi_benchmark.series || [],
       { subtitle: 'Single-family benchmark, monthly', yearFrom: yearsAgo(5) });

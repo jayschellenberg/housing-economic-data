@@ -704,6 +704,7 @@ function buildChartSections(catalog, shards) {
         chartId,
         title: chartCfg.title,
         sourceLabel,
+        filePrefix: refs.filePrefix,
         description: chartCfg.description,
         sources: refs.items,
         refBand: chartCfg.refBand,
@@ -786,8 +787,8 @@ function dashedIdsFor(chartCfg, seriesMeta) {
 
 /** Sources for just the series on screen, as card.render's `sources` option. */
 function visibleSources(catalog, chartId, ids) {
-  const { short, items } = chartSources(catalog, chartId, ids);
-  return { label: short, items };
+  const { short, items, filePrefix } = chartSources(catalog, chartId, ids);
+  return { label: short, items, filePrefix };
 }
 
 function subtitleFor(seriesMeta, chartCfg) {
