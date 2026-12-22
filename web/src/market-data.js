@@ -82,7 +82,7 @@ export const SOURCES = [
     load: async () => altusStore, hasData: hasFolderData },
   { id: 'wrreb',      label: 'WRREB market figures (MB Economic Update)', folder: 'WRREBMarket',
     load: async () => wrrebStore, hasData: hasFolderData },
-  { id: 'crea',       label: 'CREA MLS® HPI (MB Economic Update, Affordability)', folder: 'CREAHPI',
+  { id: 'crea',       label: 'MLS® HPI (also MB Economic Update, Affordability)', folder: 'CREAHPI',
     load: async () => creaStore, hasData: hasFolderData },
   { id: 'returns',    label: 'Market returns, XIC & ZFL (Market Discount Rates)', folder: 'MarketReturns',
     load: async () => marketReturnsStore, hasData: hasFolderData },

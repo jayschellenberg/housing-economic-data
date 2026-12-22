@@ -3,7 +3,8 @@
 # CREA MLS(R) Home Price Index for the MB Economic Update and Affordability tabs:
 #   CREA MLS HPI ZIP -> Winnipeg single-family benchmark history (Figure 3)
 #   + peak/trough commentary numbers, plus other cities' single-family
-#   benchmarks for the Affordability tab.
+#   benchmarks for the Affordability tab, plus every Winnipeg property type
+#   (benchmark price and index) for the MLS HPI tab.
 #
 # Why local: CREA's terms (crea.ca/legal) allow private, non-commercial use and
 # need CREA's prior written consent to publish HPI values or charts, so the
@@ -165,6 +166,26 @@ scrape_benchmark <- function() {
   if (length(sf) < 12) stop("too few benchmark observations")
 
   ord <- order(dates); dates <- dates[ord]; sf <- sf[ord]   # ensure chronological
+
+  # Every property type, benchmark price and index, for the MLS HPI tab
+  # (web/src/mls-hpi.js). Column-wise: `dates` plus one equal-length array per
+  # type. A missing column or cell is null, never dropped, so rows stay aligned.
+  HPI_TYPES <- c(composite = "Composite", single_family = "Single_Family",
+                 one_storey = "One_Storey", two_storey = "Two_Storey",
+                 townhouse = "Townhouse", apartment = "Apartment")
+  dd_ord <- which(!is.na(as.Date(d$Date)))
+  dd_ord <- dd_ord[order(as.Date(d$Date)[dd_ord])]
+  type_cols <- function(suffix) lapply(HPI_TYPES, function(ty) {
+    col <- paste0(ty, suffix)
+    if (!col %in% names(d)) { message("[16] WINNIPEG sheet has no ", col, " column"); return(rep(NA_real_, length(dd_ord))) }
+    suppressWarnings(as.numeric(d[[col]]))[dd_ord]
+  })
+  winnipeg <- list(
+    release = basename(src), seasonallyAdjusted = FALSE,
+    dates = as.character(as.Date(d$Date)[dd_ord]),
+    benchmark = type_cols("_Benchmark"), hpi = type_cols("_HPI")
+  )
+
   records <- data.frame(id = "mls.hpi.winnipeg.sf",
                         date = as.character(dates), value = sf,
                         stringsAsFactors = FALSE)
@@ -216,6 +237,7 @@ scrape_benchmark <- function() {
     kind = "crea-hpi", version = 1,
     series = c(list(win_series), extra_series),
     records = do.call(rbind, c(list(records), extra_records)),
+    winnipeg = winnipeg,
     hpi = list(
       benchmarkLatest = sf[latest_i], benchmarkLatestDate = format(dates[latest_i], "%B %Y"),
       isRecordHigh = is_record,

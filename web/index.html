@@ -35,7 +35,7 @@
              title="Rental, housing, census and economic data">Housing &amp; Economic Data</a>
           <a id="group-link-local" href="#folders" data-group="local"
              class="cmhc-group-link"
-             title="Cap Rates, Cap Rates vs Interest, Market Discount Rates, Multifamily (Yardi Rental, Rentals.ca, Rent Comparison by Source, Rental Dashboard), Commercial (Johnson Report, Altus Costs, Brokerage Reports), Commercial Dashboard, FCC Farmland, Parade of Homes, Zoning (Experimental), Neighbourhood (Experimental)">Local Data</a>
+             title="Cap Rates, Cap Rates vs Interest, Market Discount Rates, Multifamily (Yardi Rental, Rentals.ca, Rent Comparison by Source, Rental Dashboard), Commercial (Johnson Report, Altus Costs, Brokerage Reports), Commercial Dashboard, FCC Farmland, MLS® HPI, Parade of Homes, Zoning (Experimental), Neighbourhood (Experimental)">Local Data</a>
           <!-- Commit and build time of the version being served (lib/buildStamp.js),
                as on the two parcel-search sites. -->
           <small id="app-build" class="app-build"></small>
@@ -136,6 +136,7 @@
       </div>
       <button type="button" id="tab-btn-commercial" class="cmhc-tab" data-hue="commercial" data-tab="commercial">Commercial Dashboard</button>
       <button type="button" id="tab-btn-fcc" class="cmhc-tab" data-hue="land" data-tab="fcc">FCC Farmland</button>
+      <button type="button" id="tab-btn-hpi" class="cmhc-tab" data-hue="land" data-tab="hpi">MLS® HPI</button>
       <button type="button" id="tab-btn-parade" class="cmhc-tab" data-hue="land" data-tab="parade">Parade of Homes</button>
       <button type="button" id="tab-btn-zoning" class="cmhc-tab" data-hue="expt" data-tab="zoning">Zoning (Expt)</button>
       <button type="button" id="tab-btn-neighbourhood" class="cmhc-tab" data-hue="expt" data-tab="neighbourhood">Neighbourhood (Expt)</button>
@@ -2393,6 +2394,116 @@
         <section id="alt-output" class="space-y-4"></section>
         <footer class="text-xs text-neutral-500 pt-4 border-t border-neutral-200">
           Source: Altus Group Canadian Cost Guide, 2018–2026 editions (published annually). Figures are the as-published low–high construction cost ranges; the midpoint is a simple average of the two. Building-type labels are preserved verbatim per year — Altus rewords a few between editions.
+        </footer>
+      </main>
+    </div>
+
+    <!-- ============================================================
+         MLS HPI tab — CREA's MLS® Home Price Index for the Winnipeg board:
+         benchmark price or index by property type, with click-to-label months
+         and a change-to-end-month table. Local Data: mls_benchmark.json in
+         AppMarketData-Internal\CREAHPI (r/16_scrape_mls.R), never shipped with
+         the site; see mls-hpi.js.
+         ============================================================ -->
+    <div id="tab-panel-hpi" class="grid md:grid-cols-[320px_1fr] min-h-[calc(100vh-110px)]" role="tabpanel" aria-labelledby="tab-btn-hpi" hidden>
+      <aside class="bg-white border-r border-neutral-200 p-4 space-y-4 overflow-y-auto" aria-label="MLS HPI filters">
+        <section>
+          <h2 class="cmhc-folder-head"><button id="hp-folder-toggle" type="button" class="cmhc-folder-toggle" aria-controls="hp-folder-body" aria-expanded="true">Data folder</button></h2>
+          <p id="hp-folder-summary" class="cmhc-folder-summary" aria-live="polite"></p>
+          <p id="hp-folder-error" class="text-xs text-red-700 mb-2" hidden></p>
+          <div id="hp-folder-body" class="cmhc-folder-body">
+          <dl id="hp-folder-facts" class="cmhc-folder-facts" hidden></dl>
+          <p id="hp-folder-status" class="text-xs text-neutral-600 mb-2"></p>
+          <div class="space-y-2">
+            <button id="hp-pick-folder" type="button"
+              class="w-full text-sm bg-accent-500 hover:bg-accent-600 text-white rounded px-3 py-1.5">
+              Choose folder
+            </button>
+            <input id="hp-pick-fallback" type="file" webkitdirectory multiple hidden
+              class="block w-full text-xs file:mr-2 file:rounded file:border file:border-neutral-300 file:bg-white file:px-2 file:py-1 file:text-xs" />
+            <div class="flex gap-3 text-xs">
+              <button id="hp-rescan" type="button" class="underline text-neutral-600">Reload folder</button>
+              <button id="hp-clear" type="button" class="underline text-neutral-600" hidden>Disconnect</button>
+            </div>
+          </div>
+          <p class="text-xs text-neutral-500 mt-2">Pick the firm's shared <code>AppMarketData</code> folder or its <code>CREAHPI</code> subfolder. The MB Economic Update and Affordability tabs use the same data. Read locally, never uploaded.</p>
+          </div>
+        </section>
+
+        <section>
+          <button id="hp-reset-defaults" type="button" data-role="reset-defaults"
+            class="w-full text-sm border border-neutral-300 rounded px-3 py-1.5 bg-white hover:bg-neutral-100 text-neutral-700"
+            title="Puts every option on this tab back to its default. The data folder stays connected.">
+            Reset to defaults
+          </button>
+        </section>
+
+        <fieldset id="hp-options" class="space-y-4 min-w-0" disabled>
+          <section>
+            <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2">Measure</h2>
+            <div id="hp-measure" class="grid gap-1 text-sm" role="radiogroup" aria-label="Measure">
+              <label class="flex items-center gap-2"><input type="radio" name="hpMeasure" value="benchmark" checked /> Benchmark price</label>
+              <label class="flex items-center gap-2"><input type="radio" name="hpMeasure" value="hpi" /> HPI (January 2005 = 100)</label>
+            </div>
+          </section>
+
+          <section>
+            <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2">Property type</h2>
+            <div id="hp-types" class="grid gap-1 text-sm"></div>
+          </section>
+
+          <section>
+            <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2">Date range</h2>
+            <select id="hp-span" aria-label="Date range" class="w-full border border-neutral-300 rounded px-2 py-1 text-sm">
+              <option value="1">Last year</option>
+              <option value="3">Last 3 years</option>
+              <option value="5">Last 5 years</option>
+              <option value="10">Last 10 years</option>
+              <option value="all">All (from 2005)</option>
+              <option value="custom">Custom</option>
+            </select>
+            <div class="flex items-center gap-2 text-sm mt-2">
+              <select id="hp-from" class="flex-1 min-w-0 border border-neutral-300 rounded px-2 py-1 text-sm" aria-label="From month"></select>
+              <span>to</span>
+              <select id="hp-to" class="flex-1 min-w-0 border border-neutral-300 rounded px-2 py-1 text-sm" aria-label="To month"></select>
+            </div>
+          </section>
+
+          <section>
+            <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2">Change table end month</h2>
+            <select id="hp-end" aria-label="Change table end month" class="w-full border border-neutral-300 rounded px-2 py-1 text-sm"></select>
+          </section>
+
+          <section>
+            <h2 class="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-2">Labelled months</h2>
+            <p class="text-xs text-neutral-500 mb-2">Click the chart to add or remove a month. Each one before the end month is a row in the table.</p>
+            <ul id="hp-labels" class="flex flex-wrap gap-1 text-xs mb-2"></ul>
+            <select id="hp-add" aria-label="Add a labelled month" class="w-full border border-neutral-300 rounded px-2 py-1 text-sm"></select>
+            <div class="flex gap-3 text-xs mt-2">
+              <button id="hp-labels-auto" type="button" class="underline text-neutral-600">High and low</button>
+              <button id="hp-labels-none" type="button" class="underline text-neutral-600">Clear</button>
+            </div>
+          </section>
+        </fieldset>
+      </aside>
+
+      <main class="p-4 space-y-4 overflow-x-hidden">
+        <p id="hp-empty" class="text-sm text-neutral-600 max-w-2xl" hidden>
+          No MLS® HPI data is loaded. CREA must give written consent before HPI values are published, so this site does not
+          carry them. Staff: link <code>AppMarketData-Internal</code> on the Folders tab, or choose its <code>CREAHPI</code> folder here.
+        </p>
+        <p id="hp-partial" class="text-sm text-neutral-700 max-w-3xl" hidden>
+          This file holds only the single-family benchmark price. The other property types and the index appear after the
+          next monthly run of <code>r/16_scrape_mls.R</code>.
+        </p>
+        <div id="hp-content" class="space-y-4 max-w-5xl" hidden>
+          <div id="hp-chart"></div>
+          <div id="hp-tables" class="space-y-4"></div>
+        </div>
+        <footer class="text-xs text-neutral-500 pt-4 border-t border-neutral-200 max-w-5xl">
+          Source: The Canadian Real Estate Association, MLS® Home Price Index, Winnipeg Regional Real Estate Board. Not
+          seasonally adjusted. CREA restates past months in each release, so earlier figures can change. Internal use only;
+          CREA must give written consent before HPI values are published.
         </footer>
       </main>
     </div>

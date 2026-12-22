@@ -54,7 +54,7 @@ describe('wireResetButton', () => {
 
 describe('Local Data sidebars', () => {
   const html = readFileSync(path.resolve(__dirname, '../index.html'), 'utf8');
-  const PREFIXES = ['cr', 'cvi', 'dr', 'yr', 'rc', 'rx', 'ac', 'jr', 'alt', 'bk', 'nm', 'fc', 'po', 'zn', 'nb'];
+  const PREFIXES = ['cr', 'cvi', 'dr', 'yr', 'rc', 'rx', 'ac', 'jr', 'alt', 'bk', 'nm', 'fc', 'hp', 'po', 'zn', 'nb'];
 
   it('each carry one Reset to defaults button, directly under the Data folder section', () => {
     for (const p of PREFIXES) {

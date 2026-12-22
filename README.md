@@ -28,7 +28,7 @@ under it, and every tab keeps its `#hash` link):
   Cap Rates · Cap Rates vs Interest · Market Discount Rates ·
   **Multifamily** (Yardi Rental, Rentals.ca, Rent Comparison by Source, Rental Dashboard) ·
   **Commercial** (Johnson Report, Altus Costs, Brokerage Reports) · Commercial Dashboard ·
-  FCC Farmland · Parade of Homes · Zoning. Stand-alone tabs sit on the bar as plain `cmhc-tab` buttons.
+  FCC Farmland · MLS® HPI · Parade of Homes · Zoning. Stand-alone tabs sit on the bar as plain `cmhc-tab` buttons.
   Market Discount Rates is the exception: its figures are published, so they
   ship with the site. The Folders tab opens with a "New here?" note for public
   visitors, and the Local Data link lands there until a folder is linked.
@@ -356,6 +356,13 @@ does not ship them** and the GitHub workflows do not scrape them.
 - In the browser, `web/src/crea-store.js` is a Local Data source (`crea`,
   folder `CREAHPI`). Without it the Economic Update says the HPI is internal,
   and the Affordability tab shows purchase factors as `**` with a note.
+- The **MLS® HPI** tab (`web/src/mls-hpi.js`, arithmetic in `mls-hpi-data.js`)
+  charts the same file's `winnipeg` block: benchmark price and index for all six
+  property types, monthly from 2005. Click the chart to label a month; the table
+  gives the change from each labelled month to one end month. Winnipeg board
+  only: CREA's workbook has no subareas (2A, 4D). A file from before r/16 wrote
+  `winnipeg` shows the single-family benchmark alone, with a note. CREA restates
+  history every release, so the source line says how far the data runs.
 
 ### Market returns, XIC & ZFL (local, internal only)
 
