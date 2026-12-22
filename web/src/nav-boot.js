@@ -14,8 +14,10 @@
  */
 import { initNavMenus, syncNavMenus } from './nav-menus.js';
 import { fillGeographyEarly } from './filters-early.js';
+import { showBuildStamp } from './lib/buildStamp.js';
 
 initNavMenus();
+showBuildStamp();
 
 // Until main.js is up, show the view the URL opens on: mark its tab and put
 // its panel (with its reserved "Loading…" grid) in place of Rental Charts.

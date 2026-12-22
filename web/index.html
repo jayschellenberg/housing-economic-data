@@ -33,9 +33,12 @@
           <a id="group-link-housing" href="./" data-group="housing"
              class="cmhc-group-link cmhc-group-link-active"
              title="Rental, housing, census and economic data">Housing &amp; Economic Data</a>
-          <a id="group-link-local" href="#caprates" data-group="local"
+          <a id="group-link-local" href="#folders" data-group="local"
              class="cmhc-group-link"
              title="Cap Rates, Cap Rates vs Interest, Market Discount Rates, Multifamily (Yardi Rental, Rentals.ca, Rent Comparison by Source, Rental Dashboard), Commercial (Johnson Report, Altus Costs, Brokerage Reports), Commercial Dashboard, FCC Farmland, Parade of Homes, Zoning (Experimental), Neighbourhood (Experimental)">Local Data</a>
+          <!-- Commit and build time of the version being served (lib/buildStamp.js),
+               as on the two parcel-search sites. -->
+          <small id="app-build" class="app-build"></small>
         </nav>
         <!-- Signs every indicator chart's caption, and so every PNG exported from
              one (see firm.js). The only place it is set; saved per browser once
@@ -51,7 +54,7 @@
         <!-- Taglines hide below 768px (phones; 200% zoom on a laptop) so the
              header does not fill the screen; the tab bar says the same. -->
         <p id="group-tagline-housing" class="text-sm text-primary-100 max-md:hidden">Historical trends, comparison tables and charts spanning Canadian rental, construction, housing stock, affordability, census demographics and economic indicators — Manitoba, Saskatchewan, Alberta &amp; British Columbia in full detail (incl. municipalities); major centres elsewhere.</p>
-        <p id="group-tagline-local" class="text-sm text-primary-100 max-md:hidden" hidden>Market indicators from various copyrighted sources that are read from folders on your computer, never uploaded. Currently works with various Manitoba data and requires sharing from Jason Schellenberg with other confirmed legal subscribers to such data sources. Market Discount Rates and Altus Costs are the exceptions: they use published survey and cost-guide data, so they work without a folder.</p>
+        <p id="group-tagline-local" class="text-sm text-primary-100 max-md:hidden" hidden>Market indicators from various copyrighted sources that are read from folders on your computer, never uploaded. Currently works with various Manitoba data and requires sharing from Jason Schellenberg with other confirmed legal subscribers to such data sources. Market Discount Rates is the exception: it uses published survey data, so it works without a folder.</p>
       </div>
     </header>
 
@@ -148,7 +151,19 @@
         <button id="md-notice-open" type="button" class="text-xs underline">Open Folders</button>
       </div>
     </div>
-    <div id="tab-panel-folders" class="min-h-[calc(100vh-110px)] bg-white" role="tabpanel" aria-labelledby="tab-btn-folders" hidden>
+    <div id="tab-panel-folders" class="flow-root min-h-[calc(100vh-110px)] bg-white" role="tabpanel" aria-labelledby="tab-btn-folders" hidden>
+    <!-- For a visitor who found the site publicly. Outside #market-data-bar,
+         which is replaced by a message in browsers that cannot keep a folder.
+         Open until something is linked or loaded (market-data-bar.js). -->
+    <details id="md-about" class="max-w-6xl mx-4 mt-4 rounded border border-primary-300 bg-primary-50 px-4 py-3 text-sm text-neutral-800" open>
+      <summary class="cursor-pointer font-semibold">New here? What Local Data is</summary>
+      <div class="mt-2 space-y-2 max-w-3xl">
+        <p>The Local Data tabs are viewers for copyrighted or confidential market data, mostly for Manitoba. <strong>The data is not on this website.</strong> Each tab reads it from a folder on the viewer's own computer, so without that folder the tabs are empty. That is expected, not a fault.</p>
+        <p>The folders are shared privately by Jason Schellenberg with confirmed subscribers to the data sources. They are not available for public download.</p>
+        <p><strong>Open to everyone:</strong> <a href="./" class="underline">Housing &amp; Economic Data</a>, and <a href="#discount" id="md-about-discount" class="underline">Market Discount Rates</a> in this section, which uses published surveys.</p>
+        <p><strong>Have the folders?</strong> Link them below. Files are read in your browser and never uploaded.</p>
+      </div>
+    </details>
     <section id="market-data-bar" aria-labelledby="md-title" class="max-w-6xl px-4 py-4 text-sm">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 id="md-title" class="text-xs font-semibold text-neutral-500 uppercase tracking-wider">Data folders</h2>

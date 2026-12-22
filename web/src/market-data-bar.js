@@ -17,6 +17,7 @@ import {
   fsAccessSupported, storeAvailable, connectFolder, forgetFolders, unlinkTier,
   syncSources, sourceIsStale, TIERS,
 } from './market-data.js';
+import { getSlots } from './market-data-links.js';
 
 // The tab buttons each source feeds. Cap Rates vs Interest reads the Cap
 // Rates store; Rent Comparison only re-reads the Yardi / Rentals.ca stores, so
@@ -33,6 +34,26 @@ const STATUS_TEXT = {
   'error': 'could not be read',
   'disconnected': 'disconnected on that tab (choose a folder there to reconnect)',
 };
+
+/** True when any folder is linked, or any tab has a folder of its own. */
+export function hasLocalData(slots, sources) {
+  return Object.values(slots || {}).some(Boolean)
+    || (sources || []).some((s) => s.status === 'loaded' || s.status === 'own-folder');
+}
+
+/** The tab the Local Data header link opens: Folders until there is data to show. */
+export async function localLandingTab() {
+  return hasLocalData(await getSlots(), lastResult?.sources) ? 'caprates' : 'folders';
+}
+
+// Fold the "New here?" note away once there is data. Only on a change, so a
+// refresh never undoes the viewer's own click on it.
+let aboutOpen = true;
+function paintAbout(open) {
+  if (open === aboutOpen) return;
+  aboutOpen = open;
+  document.getElementById('md-about')?.toggleAttribute('open', open);
+}
 
 let ui = null;
 let busy = false;
@@ -292,6 +313,7 @@ async function render(result) {
   show(ui.$connect, linked < TIERS.length);
   show(ui.$forget, permission !== 'none');
 
+  paintAbout(!hasLocalData(slots, sources));
   renderSlots(slots, sources, permission);
   renderList(sources);
   paintNotice();

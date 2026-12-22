@@ -29,8 +29,13 @@ under it, and every tab keeps its `#hash` link):
   **Multifamily** (Yardi Rental, Rentals.ca, Rent Comparison by Source, Rental Dashboard) ·
   **Commercial** (Johnson Report, Altus Costs, Brokerage Reports) · Commercial Dashboard ·
   FCC Farmland · Parade of Homes · Zoning. Stand-alone tabs sit on the bar as plain `cmhc-tab` buttons.
-  Market Discount Rates and Altus Costs are the exceptions: their figures are
-  published, so they ship with the site.
+  Market Discount Rates is the exception: its figures are published, so they
+  ship with the site. The Folders tab opens with a "New here?" note for public
+  visitors, and the Local Data link lands there until a folder is linked.
+
+The header shows the deployed commit and build time after the Local Data link
+(`web/src/lib/buildStamp.js`, the same file as the two parcel-search sites).
+Data refreshes redeploy the site, so they move the stamp too.
 
 To add a tab, put its `tab-btn-*` button in the right menu panel in
 `web/index.html` and list it in `setupTabs` (and `TAB_GROUP` if it is Local Data)

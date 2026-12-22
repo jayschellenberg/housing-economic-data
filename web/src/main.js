@@ -38,7 +38,7 @@ import { initRentCompare, refreshRentCompare } from './rent-compare.js';
 import { initCapVsInterestTab } from './cap-vs-interest-tab.js';
 import { initZoning } from './zoning.js';
 import { initNeighbourhood } from './neighbourhood.js';
-import { initMarketDataBar } from './market-data-bar.js';
+import { initMarketDataBar, localLandingTab } from './market-data-bar.js';
 import { initNavMenus, syncNavMenus } from './nav-menus.js';
 import { wireChartDocExports } from './doc-image-export.js';
 import { getFirm, setFirm, onFirmChange } from './firm.js';
@@ -271,11 +271,16 @@ function setupTabs(initial, onActivate) {
   }
   // Tab clicks are handled here from now on (nav-boot.js stops standing in).
   window.dispatchEvent(new CustomEvent('hed:tabs-ready'));
-  // The "Local Data" header link opens that group on its first tab. The
+  // The "Local Data" header link opens Cap Rates for a viewer with data, and
+  // Folders (which explains the section) for anyone without. The
   // housing link keeps its plain href="./" so it still resets the filters.
-  document.getElementById('group-link-local')?.addEventListener('click', (e) => {
+  document.getElementById('group-link-local')?.addEventListener('click', async (e) => {
     e.preventDefault();
-    activate('caprates');
+    activate(await localLandingTab());
+  });
+  document.getElementById('md-about-discount')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    activate('discount');
   });
   activate(initial);
 }

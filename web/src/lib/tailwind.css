@@ -238,6 +238,17 @@
   border-bottom-color: white;
 }
 
+/* Build stamp after the group links (buildStamp.js); hidden on phones. */
+.app-build {
+  font-size: 11px;
+  color: var(--color-primary-100);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 639px) {
+  .app-build { display: none; }
+}
+
 /* Tab sidebars stay in view while the page scrolls, so a setting or a
    jump-list link is never a scroll back up away. Each sidebar is one
    viewport tall and scrolls on its own when its controls run longer; the

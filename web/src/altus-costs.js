@@ -7,8 +7,8 @@
  * (roads, LRT, land servicing) span several unit types and are shown in a
  * dedicated sub-view.
  *
- * Figures ship with the site — the Cost Guides are publicly distributed —
- * so the data loads from a single JSON file built by
+ * Altus Group copyright, so the figures do not ship with the site: they load
+ * from the viewer's AltusCostGuide folder (altus-store.js), as JSON built by
  * scripts/altus_cost_guide.py from Jason's extract_altus.py CSV.
  */
 
