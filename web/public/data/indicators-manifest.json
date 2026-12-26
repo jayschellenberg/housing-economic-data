@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generated": "2026-12-25T11:49:24Z",
+  "generated": "2026-12-26T11:18:08Z",
   "groups": [
     {
       "group": "mortgage_market",
@@ -13,8 +13,8 @@
       "group": "investments",
       "file": "investments.json",
       "seriesCount": 12,
-      "recordCount": 44166,
-      "latestDate": "2026-12-23"
+      "recordCount": 44173,
+      "latestDate": "2026-12-24"
     },
     {
       "group": "credit_conditions",
@@ -123,5 +123,5 @@
     }
   ],
   "totalSeries": 530,
-  "totalRecords": 187796
+  "totalRecords": 187803
 }
