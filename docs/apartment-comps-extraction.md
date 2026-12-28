@@ -15,7 +15,9 @@ this: `apartment-comps-rebuild.bat` reads it directly.
 3. `python -I scripts/apartment_comps.py add <staging folder>` appends them to
    the extract workbook as unchecked rows (a checked row is never overwritten).
    If the workbook is open in Excel, `add` stops: report that and stop.
-4. `python -I scripts/apartment_comps.py build` writes the tab's JSON.
+4. `python -I scripts/apartment_comps.py build` writes the tab's JSON. Always
+   run it, even when `scan` finds nothing new or changed (then skip steps 2-3):
+   the freshness monitor reads the JSON's file date.
 5. Report: files added, any `review_note`s worth Jason's attention, files that
    could not be read, and changed files skipped because their row was checked.
 
