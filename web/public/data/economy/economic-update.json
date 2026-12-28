@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "generated": "2026-12-21T12:28:31Z",
-  "dataAsOf": "2026-12-21",
+  "generated": "2026-12-28T13:49:05Z",
+  "dataAsOf": "2026-12-28",
   "intro": {
     "censusYear": 2021,
     "provincePopulation": 1342153,
@@ -87,10 +87,10 @@
       "stale": false
     },
     "weekly_earnings": {
-      "value": 1234.36,
-      "changePct": 4,
+      "value": 1238.93,
+      "changePct": 4.9,
       "direction": "up",
-      "period": "September 2026",
+      "period": "October 2026",
       "comparison": "year-over-year",
       "source": "Statistics Canada",
       "stale": false
