@@ -32,7 +32,7 @@
 import { appMarketDataChildren } from './app-market-data.js';
 import { fsAccessSupported, storeAvailable, directoryPermission } from './local-folder-store.js';
 import {
-  TIERS, tierOfFolder, getRoots, putRoots, getSlots, putSlots, addLinks, clearLinks, sameEntry,
+  TIERS, tierOfFolder, getRoots, putRoots, getSlots, putSlots, getLinks, addLinks, clearLinks, sameEntry,
 } from './market-data-links.js';
 import { announceSources } from './market-data-channel.js';
 // The tab stores are in the main bundle already; the two dashboards' stores
@@ -338,6 +338,25 @@ export async function sourceIsStale(id) {
     if (!(await src.hasData(store))) return false;
     return fileChanged(await store.checkForUpdates?.(saved));
   } catch { return false; }
+}
+
+/**
+ * The ids of the sources a tab could show something for: a folder is linked
+ * or was chosen on the tab, or data is held from before. Reads only this
+ * browser's own records (no folder, no permission prompt), so it is quick
+ * enough to decide the tab bar at startup. When a store cannot be read its tab
+ * is listed, so a fault never hides one.
+ */
+export async function availableSources(sources = SOURCES) {
+  const links = await getLinks();
+  const ids = await Promise.all(sources.map(async (src) => {
+    if (links[src.folder]) return src.id;
+    try {
+      const store = await src.load();
+      return (await store.getSavedDirectory()) || (await src.hasData(store)) ? src.id : null;
+    } catch { return src.id; }
+  }));
+  return ids.filter(Boolean);
 }
 
 /**

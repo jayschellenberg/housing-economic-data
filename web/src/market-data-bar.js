@@ -15,9 +15,10 @@
 
 import {
   fsAccessSupported, storeAvailable, connectFolder, forgetFolders, unlinkTier,
-  syncSources, sourceIsStale, TIERS,
+  syncSources, sourceIsStale, availableSources, SOURCES, TIERS,
 } from './market-data.js';
-import { getSlots } from './market-data-links.js';
+import { tierOfFolder } from './market-data-links.js';
+import { TAB_SOURCES, localTabAvailable, paintLocalTabs } from './local-tabs.js';
 
 // The tab buttons each source feeds. Cap Rates vs Interest reads the Cap
 // Rates store; Rent Comparison only re-reads the Yardi / Rentals.ca stores, so
@@ -41,9 +42,27 @@ export function hasLocalData(slots, sources) {
     || (sources || []).some((s) => s.status === 'loaded' || s.status === 'own-folder');
 }
 
-/** The tab the Local Data header link opens: Folders until there is data to show. */
-export async function localLandingTab() {
-  return hasLocalData(await getSlots(), lastResult?.sources) ? 'caprates' : 'folders';
+/**
+ * Someone followed a link to a tab that is not shown yet: say, on the Folders
+ * tab, which folder brings it up. Goes once that tab is available.
+ */
+let wantedTab = null;
+export function explainMissingTab(tab) { wantedTab = tab; paintWanted(); }
+function paintWanted() {
+  const $note = document.getElementById('md-tab-note');
+  if (!$note) return;
+  if (wantedTab && localTabAvailable(wantedTab)) wantedTab = null;
+  $note.hidden = !wantedTab;
+  if (!wantedTab) return;
+  const name = document.getElementById(`tab-btn-${wantedTab}`)?.textContent.trim() || wantedTab;
+  const { folder } = SOURCES.find((s) => s.id === TAB_SOURCES[wantedTab][0]);
+  $note.textContent = `${name} appears once its folder is linked. Link ${tierOfFolder(folder).name} below, `
+    + `or just its ${folder} folder.`;
+}
+
+async function paintTabs() {
+  paintLocalTabs(await availableSources());
+  paintWanted();
 }
 
 // Fold the "New here?" note away once there is data. Only on a change, so a
@@ -59,7 +78,8 @@ let ui = null;
 let busy = false;
 const stale = new Set();   // source ids whose folder holds a newer file
 
-export function initMarketDataBar() {
+/** Resolves once the tab bar shows only the tabs with something to read. */
+export async function initMarketDataBar() {
   const $bar = document.getElementById('market-data-bar');
   if (!$bar) return;
   if (!fsAccessSupported() || !storeAvailable()) {
@@ -92,6 +112,7 @@ export function initMarketDataBar() {
     await forgetFolders();
     await refresh();
   });
+  const painted = paintTabs().catch((err) => console.error('[local tabs]', err));
   refresh().catch((err) => console.error('[market-data bar]', err));
 
   // A flagged tab re-reads its folder when opened (the dashboards on Reload).
@@ -102,10 +123,11 @@ export function initMarketDataBar() {
   // replaceState, so there is no hashchange to listen for).
   const $nav = document.getElementById('nav-local');
   if ($nav) {
-    new MutationObserver(() => { const t = activeLocalTab(); if (t) watchTab(t); paintNotice(); })
+    new MutationObserver(() => { const t = activeLocalTab(); if (t) watchTab(t); paintNotice(); paintLocalTabs(); })
       .observe($nav, { subtree: true, attributeFilter: ['aria-current'] });
   }
   window.addEventListener('focus', () => { if (!busy) refresh().catch(() => {}); });
+  await painted;
 }
 
 const activeLocalTab = () => document.querySelector('#nav-local [data-tab][aria-current="page"]')?.dataset.tab || null;
@@ -302,6 +324,7 @@ function renderSlots(slots, sources, permission) {
 async function render(result) {
   const { permission, sources } = result;
   lastResult = result;
+  await paintTabs();
   stale.clear();
   for (const s of sources) if (s.stale) stale.add(s.id);
   paintFlags();
