@@ -58,7 +58,8 @@ const INFRA_UNITS = [
 
 let ui = null;
 
-const fmtUsd = (v) => (v == null ? '**' : `$${v.toLocaleString('en-CA')}`);
+// Goes into innerHTML; a shared file can hold text where a number belongs.
+export const fmtUsd = (v) => (v == null ? '**' : `$${escapeHtml(v.toLocaleString('en-CA'))}`);
 // Hover-tip value: dollars to the cent where the data has them ($/sf), else whole.
 const altusDollar = (v) => `$${Number(v).toLocaleString('en-CA', { maximumFractionDigits: 2 })}`;
 const mid = (lo, hi) => {

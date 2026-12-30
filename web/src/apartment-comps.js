@@ -444,10 +444,12 @@ function dl(pairs) {
 
 const yesNo = (v) => (v === 'Y' ? 'yes' : v === 'N' ? 'no' : null);
 
+export const sourceHtml = (r) => (r.src === 'db' ? `Database, ${escapeHtml(r.sheet)} row ${escapeHtml(r.row)}${r.section ? ` (${escapeHtml(r.section)})` : ''}` : `Document: ${escapeHtml(r.file)}${r.pages ? `, ${escapeHtml(r.pages)}` : ''}`);
+
 function detailHtml(r, opts) {
   const egi = egiOf(r, opts);
   const facts = dl([
-    ['Source', r.src === 'db' ? `Database, ${escapeHtml(r.sheet)} row ${r.row}${r.section ? ` (${escapeHtml(r.section)})` : ''}` : `Document: ${escapeHtml(r.file)}${r.pages ? `, ${escapeHtml(r.pages)}` : ''}`],
+    ['Source', sourceHtml(r)],
     ['Record', escapeHtml([r.kind, r.scenario && `${r.scenario}${r.period ? ` — ${r.period}` : ''}`].filter(Boolean).join(' · '))],
     ['Other addresses', r.other_addresses ? escapeHtml(r.other_addresses) : null],
     ['Neighbourhood', r.cluster ? escapeHtml([r.neighbourhood, r.cluster, r.community].filter(Boolean).join(' · ')) : null],
