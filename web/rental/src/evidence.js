@@ -5,13 +5,14 @@
  * `script-src 'none'` CSP meta injected at publish time. It is shown in
  * a <dialog> inside an <iframe sandbox> with NO flags — scripts, forms
  * and same-origin access all off — so even a page that lied about its
- * CSP cannot run anything. "Open in tab" hands the same bytes to a new
- * tab as a blob URL (the meta CSP still applies there); "Download" saves
+ * CSP cannot run anything. "Open in tab" shows the same sandboxed
+ * frame full-size in a new tab (lib/evidencePage.js); "Download" saves
  * the file for a report appendix.
  */
 
 import { readEvidence } from './lib/store.js';
 import { downloadBlob } from './exports.js';
+import { evidenceTabHtml } from './lib/evidencePage.js';
 
 export function initEvidenceViewer({ setStatus } = {}) {
   const $ = (id) => document.getElementById(id);
@@ -39,7 +40,7 @@ export function initEvidenceViewer({ setStatus } = {}) {
 
   $open?.addEventListener('click', () => {
     if (!current) return;
-    if (!blobUrl) blobUrl = URL.createObjectURL(new Blob([current.html], { type: 'text/html' }));
+    if (!blobUrl) blobUrl = URL.createObjectURL(new Blob([evidenceTabHtml(current)], { type: 'text/html' }));
     window.open(blobUrl, '_blank', 'noopener');
   });
   $save?.addEventListener('click', () => {

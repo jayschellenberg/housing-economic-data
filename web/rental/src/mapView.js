@@ -38,6 +38,7 @@ import { layers as protomapsLayers, namedFlavor } from '@protomaps/basemaps';
 import { bedroomBand, BEDROOM_BANDS } from './lib/filters.js';
 import { BAND_COLORS, BAND_LABELS } from './lib/bands.js';
 import { exportMapPng } from './exports.js';
+import { safeListingUrl } from './lib/safeUrl.js';
 import { initSubjectFind } from '../../src/subject-find.js';
 import { initDrawShapes } from './drawShapes.js';
 
@@ -399,9 +400,10 @@ export function initMapView({ container, onSubjectChange, onMuniToggle, onMlsTog
     const line2 = document.createElement('div'); line2.className = 'muted';
     line2.textContent = [p.area, p.source].filter(Boolean).join(' · ');
     div.append(h, line1, line2);
-    if (link && p.url) {
+    const url = link ? safeListingUrl(p.url) : null;
+    if (url) {
       const a = document.createElement('a');
-      a.href = p.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Open listing ↗';
+      a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = 'Open listing ↗';
       div.appendChild(a);
     }
     return div;

@@ -25,6 +25,10 @@ import { onSourcesUpdated } from './market-data-channel.js';
 import { resetPrefs, wireResetButton } from './reset-defaults.js';
 import { createFolderPanel } from './folder-panel.js';
 
+// Both ends can be text from the shared file, and this goes into innerHTML.
+export const issueSpanHtml = (years, latest) =>
+  `from ${escapeHtml(years[0])} through ${escapeHtml(latest || years[years.length - 1])}`;
+
 const PREF_KEY = 'parade.v1';
 
 const SCOPES = [
@@ -249,7 +253,7 @@ function render() {
 
   const latest = ui.data.latestIssue || '';
   ui.$headline.innerHTML = `New-home listings pulled from MHBA Parade of Homes magazines, Spring and Fall issues ` +
-    `from ${years[0]} through ${latest || years[years.length - 1]}, ${escapeHtml(scopeLabel)}. ` +
+    `${issueSpanHtml(years, latest)}, ${escapeHtml(scopeLabel)}. ` +
     `Figures below are shown in <strong>${escapeHtml(basisLabel.toLowerCase())}</strong> dollars; use the sidebar to switch.`;
 
   // Carry each card's open panels (data table, explainer) across the rebuild.

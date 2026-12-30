@@ -12,6 +12,7 @@
 
 import { COLUMNS, sortRows, pageSlice, stats, toCsv, fmtMoney } from './lib/results.js';
 import { describeFilters } from './lib/exports.js';
+import { safeListingUrl } from './lib/safeUrl.js';
 import { copyForWord, exportXlsx, downloadBlob, stamp } from './exports.js';
 
 const PAGE_SIZE = 100;
@@ -220,9 +221,10 @@ export function initResultsTable({ getPolicy, getContext, setStatus, onEvidence 
         tr.appendChild(cell);
       }
       const linkCell = document.createElement('td');
-      if (l.url) {
+      const url = safeListingUrl(l.url);
+      if (url) {
         const a = document.createElement('a');
-        a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '↗';
+        a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '↗';
         a.title = 'Open the listing on its source site';
         linkCell.appendChild(a);
       }
