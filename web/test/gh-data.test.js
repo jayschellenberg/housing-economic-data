@@ -4,10 +4,10 @@
 
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import handler from '../../api/gh-data.js';
-import { shardUrl } from '../src/shards.js';
+import { shardUrl, SHARDS_REVISION } from '../src/shards.js';
 
 const REPO = 'housing-economic-shards';
-const SHA = 'a'.repeat(40);
+const SHA = SHARDS_REVISION;
 const BASE = `/gh-data/${REPO}/${SHA}`;
 
 const BAD = {
@@ -69,6 +69,16 @@ describe('gh-data proxy', () => {
     expect(url).toBe(`https://raw.githubusercontent.com/jayschellenberg/${p.slice('/gh-data/'.length)}`);
     expect(new URL(url).href).toBe(url);
     expect(init.redirect).toBe('manual');
+  });
+
+  // GitHub serves commits from strangers' forks under the parent repo's address.
+  it('sends any other commit to the pinned one without calling GitHub', async () => {
+    const res = await viaParam(`/gh-data/${REPO}/${'a'.repeat(40)}/data/series/x.json`);
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toBe(shardUrl('series', 'x'));
+    expect(res.headers.get('cache-control')).toBe('no-store');
+    expect(calls).toHaveLength(0);
+    expect((await viaParam(res.headers.get('location'))).status).toBe(200);
   });
 
   it.each([[302, 502], [404, 404], [429, 429]])('upstream %i becomes an uncached %i', async (upstream, expected) => {
