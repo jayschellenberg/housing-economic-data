@@ -32,6 +32,10 @@ under it, and every tab keeps its `#hash` link):
   Market Discount Rates is the exception: its figures are published, so they
   ship with the site. The Folders tab opens with a "New here?" note for public
   visitors, and the Local Data link lands there until a folder is linked.
+  The bar shows only the tabs that have something to read (`web/src/local-tabs.js`):
+  a linked folder, a folder chosen on the tab, or data already held. Folders and
+  Market Discount Rates always show, and so does every tab in browsers that cannot
+  keep a linked folder. A link to a hidden tab opens Folders and names the folder.
 
 The header shows the deployed commit and build time after the Local Data link
 (`web/src/lib/buildStamp.js`, the same file as the two parcel-search sites).
@@ -67,7 +71,8 @@ its button, its menu and the Local Data header link, and a line in the
 strip's list. Opening the tab loads the file (the dashboards need Reload
 folder), and the dot clears once the tab holds it. A folder still waiting for
 Chrome's "Allow" cannot be checked until it is re-opened.
-A new folder-backed tab needs a `SOURCES` entry, a `saveDirectory` export on
+A new folder-backed tab needs a `SOURCES` entry, a `TAB_SOURCES` entry in
+`web/src/local-tabs.js`, a `saveDirectory` export on
 its store, and an `onSourcesUpdated` listener.
 `TAB_GROUP` in `web/src/main.js` says which tabs belong to Local Data; every
 other tab is Housing.

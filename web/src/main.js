@@ -39,7 +39,8 @@ import { initRentCompare, refreshRentCompare } from './rent-compare.js';
 import { initCapVsInterestTab } from './cap-vs-interest-tab.js';
 import { initZoning } from './zoning.js';
 import { initNeighbourhood } from './neighbourhood.js';
-import { initMarketDataBar, localLandingTab } from './market-data-bar.js';
+import { initMarketDataBar, explainMissingTab } from './market-data-bar.js';
+import { localLandingTab, localTabAvailable, TAB_SOURCES } from './local-tabs.js';
 import { initNavMenus, syncNavMenus } from './nav-menus.js';
 import { wireChartDocExports } from './doc-image-export.js';
 import { getFirm, setFirm, onFirmChange } from './firm.js';
@@ -273,12 +274,12 @@ function setupTabs(initial, onActivate) {
   }
   // Tab clicks are handled here from now on (nav-boot.js stops standing in).
   window.dispatchEvent(new CustomEvent('hed:tabs-ready'));
-  // The "Local Data" header link opens Cap Rates for a viewer with data, and
+  // The "Local Data" header link opens the first tab a viewer has data for, and
   // Folders (which explains the section) for anyone without. The
   // housing link keeps its plain href="./" so it still resets the filters.
-  document.getElementById('group-link-local')?.addEventListener('click', async (e) => {
+  document.getElementById('group-link-local')?.addEventListener('click', (e) => {
     e.preventDefault();
-    activate(await localLandingTab());
+    activate(localLandingTab());
   });
   document.getElementById('md-about-discount')?.addEventListener('click', (e) => {
     e.preventDefault();
@@ -303,7 +304,7 @@ function wireFirmInput() {
 
 async function bootstrap() {
   wireFirmInput();
-  initMarketDataBar();
+  const localTabsReady = initMarketDataBar();
 
   const [manifest, geographies, capabilities] = await Promise.all([
     loadJson('./data/manifest.json').catch(() => ({ shards: [], lastUpdated: null, cmhcMaxYear: null })),
@@ -439,6 +440,16 @@ async function bootstrap() {
   // one tab shows on the others without a page reload.
   const tabRefresh = { yardi: refreshYardi, rentalsca: refreshRentalsCa, rentcompare: refreshRentCompare };
   const seen = new Set();
+  // A link to a Local Data tab whose folder is not linked here opens Folders,
+  // which says what to link. The check reads only this browser's records; if
+  // it stalls, open the tab as asked.
+  if (TAB_SOURCES[initialTab]) {
+    await Promise.race([localTabsReady, new Promise((r) => setTimeout(r, 2000))]);
+    if (!localTabAvailable(initialTab)) {
+      explainMissingTab(initialTab);
+      initialTab = 'folders';
+    }
+  }
   setupTabs(initialTab, (name) => {
     if (seen.has(name)) tabRefresh[name]?.();
     seen.add(name);

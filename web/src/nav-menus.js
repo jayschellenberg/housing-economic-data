@@ -53,7 +53,7 @@ function moveFocus(m, step) {
 }
 
 function siblingTrigger(m, step) {
-  const bar = menus.filter((x) => x.bar === m.bar);
+  const bar = menus.filter((x) => x.bar === m.bar && !x.root.hidden);
   const i = bar.indexOf(m);
   return bar[(i + step + bar.length) % bar.length];
 }
@@ -227,6 +227,9 @@ function sizeSpacers() {
     }
   }
 }
+
+/** Measure again after tabs were shown or hidden (local-tabs.js). */
+export function refreshNavMenus() { measureNameWidths(); }
 
 /** Mark the menu holding `tab` as current and show the tab's name on it. */
 export function syncNavMenus(tab) {
