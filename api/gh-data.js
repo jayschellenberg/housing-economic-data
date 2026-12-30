@@ -37,8 +37,16 @@ export const config = {
 const OWNER = 'jayschellenberg';
 const REPOS = new Set(['housing-economic-shards']);
 
-const PATH_RE = /^\/?gh-data\/([^/]+)\/([0-9a-f]{7,40})\/(.+)$/;
+const PATH_RE = /^\/?gh-data\/([^/]+)\/([0-9a-f]{40})\/(.+)$/;
 
+// Allow-list, not a block-list. The old check looked for a literal '..', but
+// fetch() also treats '%2e%2e' as a parent folder, so an encoded path climbed
+// out of OWNER/repo and served any public GitHub file from this domain. Every
+// segment must be a plain name: no '%', no leading dot, no '?', '#' or '\'.
+const SEGMENT_RE = /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/;
+
+// Also the list of file types this proxy will serve. Keep it to inert data:
+// no html, svg or js.
 const CONTENT_TYPES = {
   json: 'application/json',
   geojson: 'application/geo+json',
@@ -52,29 +60,35 @@ export default async function handler(request) {
   // function sees the original or the destination URL).
   const raw = url.searchParams.get('p') || url.pathname;
   const m = PATH_RE.exec(raw.startsWith('/') ? raw : `/${raw}`);
-  if (!m || !REPOS.has(m[1]) || m[3].includes('..')) {
-    return fail(400, `Bad gh-data path: ${raw}`);
+  if (!m || !REPOS.has(m[1])
+    || !m[3].split('/').every((segment) => SEGMENT_RE.test(segment))) {
+    return fail(400, 'Bad gh-data path');
   }
   const [, repo, sha, path] = m;
+  const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+  if (!Object.hasOwn(CONTENT_TYPES, ext)) {
+    return fail(400, 'Unsupported gh-data file type');
+  }
 
   let upstream;
   try {
     upstream = await fetch(
       `https://raw.githubusercontent.com/${OWNER}/${repo}/${sha}/${path}`,
+      // Never follow a redirect to some other address; it fails below.
+      { redirect: 'manual' },
     );
   } catch (err) {
     return fail(502, `Upstream fetch failed: ${err.message}`);
   }
   if (!upstream.ok || !upstream.body) {
-    return fail(upstream.status || 502,
+    return fail(upstream.status >= 400 ? upstream.status : 502,
       `Upstream returned ${upstream.status} ${upstream.statusText}`);
   }
 
-  const ext = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
   return new Response(upstream.body, {
     status: 200,
     headers: {
-      'Content-Type': CONTENT_TYPES[ext] || 'application/octet-stream',
+      'Content-Type': CONTENT_TYPES[ext],
       'Access-Control-Allow-Origin': '*',
       // The SHA in the URL makes the content immutable: cache hard, both at the
       // edge (s-maxage) and in the browser. A repin changes every URL, so
